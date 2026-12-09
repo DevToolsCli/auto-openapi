@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>@dev_tools_cli/auto-openapi — Clientes OpenAPI tipados en node_modules/@api</title>
+  <meta
+    name="description"
+    content="CLI y plugin de Vite para descargar y fusionar OpenAPI, generar clientes fetch tipados con Orval en node_modules/@api e inyectar el alias automáticamente en vite.config.*."
+  />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="layout-editorial">
+  <header class="topbar">
+    <div class="container topbar__inner">
+      <div class="topbar__left">
+        <a href="#top" class="brand">
+          <span class="brand__icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 64 64" fill="none">
+              <rect width="64" height="64" rx="12" fill="#0f6cbd"/>
+              <path d="M24 20l-9 12 9 12" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M40 20l9 12-9 12" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M35 19l-6 26" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand__name--mono">auto-openapi</span>
+        </a>
+        <span class="topbar__divider" aria-hidden="true"></span>
+        <nav class="nav-links" aria-label="Navegación principal">
+          <a href="#instalacion">Instalación</a>
+          <a href="#configuracion">Configuración</a>
+          <a href="#uso">Uso</a>
+          <a href="#referencia">Referencia</a>
+        </nav>
+      </div>
+      <div class="topbar__actions">
+        <a
+          class="nav-ext"
+          href="https://github.com/DevToolsCli/auto-openapi/releases"
+          target="_blank"
+          rel="noopener"
+        >
+          <span class="status-dot" aria-hidden="true"></span>
+          <span data-github-repo="DevToolsCli/auto-openapi">v0.1.0</span>
+        </a>
+        <button
+          type="button"
+          id="theme-toggle"
+          class="btn btn--quiet btn--sm"
+          aria-label="Cambiar tema de color"
+        >
+          <span id="theme-toggle-label">Tema oscuro</span>
+        </button>
+        <a
+          class="btn btn--subtle btn--sm"
+          href="https://github.com/DevToolsCli/auto-openapi"
+          target="_blank"
+          rel="noopener"
+        >
+          GitHub
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero-band">
+      <div class="container hero--split">
+        <div>
+          <p class="hero__eyebrow">DevToolsCli · CLI + Plugin de Vite</p>
+          <h1 class="hero__title">Clientes OpenAPI tipados en <code>node_modules/@api</code>, fuera de Git.</h1>
+          <p class="hero__subtitle">
+            Descarga y fusiona tus especificaciones OpenAPI, genera el cliente tipado con Orval (<code>fetch</code> nativo)
+            y conecta el alias automáticamente en cada <code>vite.config.*</code> — sin llenar tu repositorio con
+            <code>openapi/</code>, <code>orval.config.ts</code> ni <code>src/api/</code>.
+          </p>
+          <div class="hero__cta">
+            <a href="#instalacion" class="btn btn--primary btn--lg">Instalar ahora</a>
+            <a href="#configuracion" class="btn btn--secondary btn--lg">Ver configuración</a>
+          </div>
+        </div>
+
+        <div class="hero-meta" aria-label="Especificaciones técnicas">
+          <div class="hero-meta__item">
+            <span class="hero-meta__label">Paquete npm</span>
+            <span class="hero-meta__value hero-meta__value--mono">@dev_tools_cli/auto-openapi</span>
+          </div>
+          <div class="hero-meta__item">
+            <span class="hero-meta__label">Requisitos</span>
+            <span class="hero-meta__value">Node 22.18+ · Vite 5+</span>
+          </div>
+          <div class="hero-meta__item">
+            <span class="hero-meta__label">Cliente HTTP</span>
+            <span class="hero-meta__value">Orval · fetch nativo</span>
+          </div>
+          <div class="hero-meta__item">
+            <span class="hero-meta__label">Salida estándar</span>
+            <span class="hero-meta__value hero-meta__value--mono">node_modules/@api</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="instalacion" class="section section--surface">
+      <div class="container">
+        <div class="section__head">
+          <h2>Instalación rápida</h2>
+          <p>Instálalo como dependencia de desarrollo, inicializa la configuración comentada y genera tu cliente tipado.</p>
+        </div>
+
+        <div class="surface-card" data-pivot-group>
+          <div class="pivot-tabs" role="tablist" aria-label="Gestores de paquetes">
+            <button class="pivot-tab active" type="button" role="tab" aria-selected="true" data-tab="npm">npm</button>
+            <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="pnpm">pnpm</button>
+            <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="yarn">yarn</button>
+            <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="bun">bun</button>
+          </div>
+
+          <div class="tab-panel active" data-panel="npm" role="tabpanel">
+            <div class="install-step">
+              <div class="step-label">
+                <span>1. Instalar el paquete con <code>npm</code></span>
+              </div>
+              <div class="code-box">
+                <pre><code id="cmd-npm">npm install -D @dev_tools_cli/auto-openapi</code></pre>
+                <button class="copy-btn" type="button" data-copy="cmd-npm">Copiar</button>
+              </div>
+            </div>
+            <div class="install-step">
+              <div class="step-label">
+                <span>2. Crear <code>auto-openapi.jsonc</code> y generar <code>node_modules/@api</code></span>
+              </div>
+              <div class="code-box">
+                <pre><code id="cmd-npm-run">npx auto-openapi --init
+npx auto-openapi</code></pre>
+                <button class="copy-btn" type="button" data-copy="cmd-npm-run">Copiar</button>
+              </div>
+            </div>
+            <div class="message-bar" style="margin-top: 1.1rem;">
+              <span class="message-bar__icon" aria-hidden="true">i</span>
+              <div>
+                <strong>Apto para CI y <code>postinstall</code>:</strong> la CLI es determinista y sin prompts interactivos; puedes añadir <code>"postinstall": "auto-openapi"</code> en tu <code>package.json</code>.
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-panel" data-panel="pnpm" role="tabpanel">
+            <div class="install-step">
+              <div class="step-label">
+                <span>1. Instalar el paquete con <code>pnpm</code></span>
+              </div>
+              <div class="code-box">
+                <pre><code id="cmd-pnpm">pnpm add -D @dev_tools_cli/auto-openapi</code></pre>
+                <button class="copy-btn" type="button" data-copy="cmd-pnpm">Copiar</button>
+              </div>
+            </div>
+            <div class="install-step">
+              <div class="step-label">
+                <span>2. Crear configuración y generar cliente</span>
+              </div>
+              <div class="code-box">
+                <pre><code id="cmd-pnpm-run">pnpm exec auto-openapi --init
+pnpm exec auto-openapi</code></pre>
+                <button class="copy-btn" type="button" data-copy="cmd-pnpm-run">Copiar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-panel" data-panel="yarn" role="tabpanel">
+            <div class="install-step">
+              <div class="step-label">
+                <span>1. Instalar el paquete con <code>yarn</code></span>
+              </div>
+              <div class="code-box">
+                <pre><code id="cmd-yarn">yarn add -D @dev_tools_cli/auto-openapi</code></pre>
+                <button class="copy-btn" type="button" data-copy="cmd-yarn">Copiar</button>
+              </div>
+            </div>
+            <div class="install-step">
+              <div class="step-label">
+                <span>2. Crear configuración y generar cliente</span>
+              </div>
+              <div class="code-box">
+                <pre><code id="cmd-yarn-run">yarn auto-openapi --init
+yarn auto-openapi</code></pre>
+                <button class="copy-btn" type="button" data-copy="cmd-yarn-run">Copiar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-panel" data-panel="bun" role="tabpanel">
+            <div class="install-step">
+              <div class="step-label">
+                <span>1. Instalar el paquete con <code>bun</code></span>
+              </div>
+              <div class="code-box">
+                <pre><code id="cmd-bun">bun add -d @dev_tools_cli/auto-openapi</code></pre>
+                <button class="copy-btn" type="button" data-copy="cmd-bun">Copiar</button>
+              </div>
+            </div>
+            <div class="install-step">
+              <div class="step-label">
+                <span>2. Crear configuración y generar cliente</span>
+              </div>
+              <div class="code-box">
+                <pre><code id="cmd-bun-run">bunx auto-openapi --init
+bunx auto-openapi</code></pre>
+                <button class="copy-btn" type="button" data-copy="cmd-bun-run">Copiar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="beneficios-titulo">
+      <div class="container">
+        <div class="section__head">
+          <h2 id="beneficios-titulo">Pensado para mantener tu repositorio limpio</h2>
+          <p>
+            Todo el código generado se comporta como un paquete nativo dentro de <code>node_modules/</code>, listo para TypeScript, VS Code y Vite.
+          </p>
+        </div>
+
+        <div class="modes-grid modes-grid--3">
+          <article class="mode-card">
+            <span class="badge badge--info">Estilo Prisma</span>
+            <h3>Cero ruido en Git</h3>
+            <p>
+              Las especificaciones consolidadas y el cliente tipado viven en <code>node_modules/@api</code>: cero diffs ruidosos y portable entre Linux, macOS y Windows.
+            </p>
+          </article>
+          <article class="mode-card">
+            <span class="badge badge--success">ESM + fetch nativo</span>
+            <h3>Sin dependencias extra</h3>
+            <p>
+              Genera módulos ESM puros con <code>.d.ts</code> completos usando <code>fetch</code> nativo. En <code>vite build</code> solo se empaqueta lo que realmente importas.
+            </p>
+          </article>
+          <article class="mode-card">
+            <span class="badge badge--warn">Monorepo y standalone</span>
+            <h3>Inyección segura en Vite</h3>
+            <p>
+              Detecta proyectos con comodines como <code>apps/*</code> e inyecta el plugin vía AST en <code>vite.config.*</code> sin duplicar ni alterar tu formato.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="configuracion" class="section section--surface">
+      <div class="container">
+        <div class="section__head">
+          <h2>Configuración (<code>auto-openapi.jsonc</code>)</h2>
+          <p>Un único archivo JSON con comentarios en la raíz de tu proyecto o monorepo.</p>
+        </div>
+
+        <div class="stack-md">
+          <div class="modes-grid">
+            <article class="mode-card">
+              <span class="badge badge--info">Modo A</span>
+              <h3>Lista directa de URLs</h3>
+              <p>
+                Define <code>urls</code> con strings o con objetos <code>{ name?, url, prefix? }</code> apuntando a especificaciones OpenAPI 3.x en JSON o YAML.
+              </p>
+            </article>
+            <article class="mode-card">
+              <span class="badge badge--success">Modo B</span>
+              <h3>Organización de GitHub vía <code>gh</code></h3>
+              <p>
+                Cuando no se define <code>urls</code>, descubre automáticamente repositorios de <code>org</code> por <code>repoPrefix</code> y lee el archivo indicado en <code>remotePath</code>.
+              </p>
+            </article>
+          </div>
+
+          <div class="code-box">
+            <pre><code id="code-config">{
+  // Modo A: URLs directas (JSON o YAML). Si se define, tiene prioridad sobre GitHub.
+  // "urls": [
+  //   "https://api.ejemplo.com/auth/openapi.json",
+  //   { "name": "usuarios", "url": "https://api.ejemplo.com/spec.yaml", "prefix": "/users" }
+  // ],
+
+  // Modo B: Organización de GitHub vía CLI `gh` (usado cuando no hay "urls").
+  "org": "mi-organizacion",
+  "repoPrefix": "api-",
+  "remotePath": "openapi.json",
+
+  // Alias del paquete generado en node_modules/&lt;alias&gt; (default: "@api")
+  "alias": "@api",
+
+  // Prefijo opcional antepuesto a todas las rutas sin duplicar prefijos (ej. "/proxy")
+  "proxyPrefix": "/proxy",
+
+  // Rutas relativas a proyectos Vite donde inyectar el plugin (soporta "*")
+  "projects": ["apps/*", "."]
+}</code></pre>
+            <button class="copy-btn" type="button" data-copy="code-config">Copiar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="uso" class="section">
+      <div class="container">
+        <div class="section__head">
+          <h2>Flujo de ejecución y consumo</h2>
+          <p>Genera una vez y consume todos tus servicios desde una entrada unificada con autocompletado completo.</p>
+        </div>
+
+        <div class="stack-md">
+          <div class="ide-frame">
+            <div class="ide-titlebar">
+              <div class="ide-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <span>TERMINAL — auto-openapi</span>
+              <span>bash</span>
+            </div>
+            <div class="ide-terminal">
+<span class="t-dim">$</span> <span class="t-cyan">npx auto-openapi</span>
+<span class="t-dim">[auto-openapi]</span> Descargando OpenAPI desde https://api.ejemplo.com/auth/openapi.json...
+<span class="t-dim">[auto-openapi]</span> Generando cliente fetch con Orval para "auth"...
+<span class="t-dim">[auto-openapi]</span> Generando cliente fetch con Orval para "usuarios"...
+<span class="t-dim">[auto-openapi]</span> Compilando cliente tipado (.js + .d.ts) en node_modules/@api...
+<span class="t-green">✓</span> Plugin inyectado en apps/web/vite.config.ts
+<span class="t-green">✓</span> Listo: 2 API(s) generadas en node_modules/@api (alias "@api").
+            </div>
+            <div class="ide-statusbar">
+              <span>node_modules/@api</span>
+              <span>@dev_tools_cli/auto-openapi</span>
+            </div>
+          </div>
+
+          <div class="code-box">
+            <pre><code id="code-usage">import api, { auth, usuarios } from '@api';
+
+// Importación por servicio o desde el objeto unificado `api`
+const session = await auth.login({ email: 'dev@acme.com', password: 'secret' });
+const listado = await api.usuarios.listUsers();</code></pre>
+            <button class="copy-btn" type="button" data-copy="code-usage">Copiar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="referencia" class="section section--surface">
+      <div class="container">
+        <div class="section__head">
+          <h2>Referencia técnica</h2>
+          <p>Estructura generada, opciones de la CLI y contrato compartido con <code>vite-mock-api</code>.</p>
+        </div>
+
+        <div class="subsection-bar">
+          <h3 class="subsection-title">Detalles de arquitectura</h3>
+          <button class="btn btn--subtle btn--xs" id="toggle-all-docs" data-target="doc-accordion" type="button">
+            Expandir todo
+          </button>
+        </div>
+
+        <div class="doc-accordion" id="doc-accordion">
+          <details class="doc-card" open>
+            <summary class="doc-summary">
+              <div class="doc-summary__main">
+                <span class="doc-cmd">node_modules/@api</span>
+                <h4>Estructura del paquete generado</h4>
+                <p>Salida ESM lista para TypeScript (<code>bundler</code> y <code>NodeNext</code>), VS Code y Vite.</p>
+              </div>
+              <span class="doc-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="doc-body">
+              <p>Todos los servicios se agrupan bajo <code>api.js</code> + <code>api.d.ts</code> junto al OpenAPI consolidado y sus metadatos.</p>
+              <div class="code-box">
+                <pre><code>node_modules/@api/
+├── package.json     # exports: ".", "./openapi.json", "./meta.json"
+├── api.js           # entrada unificada (export default api + named exports)
+├── api.d.ts         # tipos TypeScript completos
+├── services/        # módulos fetch compilados por servicio (.js + .d.ts)
+├── openapi.json     # OpenAPI consolidado con rutas prefijadas y $ref sin colisiones
+└── meta.json        # metadatos estándar (schemaVersion: 1)</code></pre>
+              </div>
+            </div>
+          </details>
+
+          <details class="doc-card">
+            <summary class="doc-summary">
+              <div class="doc-summary__main">
+                <span class="doc-cmd">@dev_tools_cli/auto-openapi/vite</span>
+                <h4>Plugin de Vite e inyección automática</h4>
+                <p>Resuelve el alias, avisa si falta generar <code>node_modules/@api</code> y garantiza el bundling en <code>vite build</code>.</p>
+              </div>
+              <span class="doc-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="doc-body">
+              <p>La CLI inyecta el plugin de forma idempotente usando AST. También puedes configurarlo manualmente:</p>
+              <div class="code-box">
+                <pre><code>import { defineConfig } from 'vite';
+import { autoOpenApi } from '@dev_tools_cli/auto-openapi/vite';
+
+export default defineConfig({
+  plugins: [autoOpenApi({ alias: '@api' })],
+});</code></pre>
+              </div>
+            </div>
+          </details>
+
+          <details class="doc-card">
+            <summary class="doc-summary">
+              <div class="doc-summary__main">
+                <span class="doc-cmd">meta.json · openapi.json</span>
+                <h4>Contrato compatible con <code>vite-mock-api</code></h4>
+                <p>Permite activar mocks locales en Vite sin duplicar URLs ni prefijos de proxy.</p>
+              </div>
+              <span class="doc-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="doc-body">
+              <p>Las rutas en <code>openapi.json</code> ya incluyen <code>proxyPrefix</code> y el prefijo de cada servicio sin duplicarlo, y <code>meta.json</code> expone <code>schemaVersion: 1</code>, <code>alias</code>, <code>proxyPrefix</code> y <code>apis[]</code>.</p>
+            </div>
+          </details>
+        </div>
+
+        <div class="specs-grid">
+          <div>
+            <h3 class="subsection-title">Opciones de la CLI</h3>
+            <div class="table-wrap">
+              <table class="fluent-table">
+                <thead>
+                  <tr>
+                    <th>Flag</th>
+                    <th>Descripción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>--init</code></td>
+                    <td>Crea un archivo <code>auto-openapi.jsonc</code> con comentarios guía.</td>
+                  </tr>
+                  <tr>
+                    <td><code>-c, --config &lt;ruta&gt;</code></td>
+                    <td>Usa un archivo JSON/JSONC en una ruta específica.</td>
+                  </tr>
+                  <tr>
+                    <td><code>-a, --alias &lt;alias&gt;</code></td>
+                    <td>Sobrescribe el alias generado (por defecto <code>@api</code>).</td>
+                  </tr>
+                  <tr>
+                    <td><code>--no-inject</code></td>
+                    <td>Genera el paquete sin modificar los archivos <code>vite.config.*</code>.</td>
+                  </tr>
+                  <tr>
+                    <td><code>--verbose</code></td>
+                    <td>Muestra información detallada de diagnóstico.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="subsection-title">Campos de configuración</h3>
+            <div class="table-wrap">
+              <table class="fluent-table">
+                <thead>
+                  <tr>
+                    <th>Campo</th>
+                    <th>Uso</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>urls</code></td>
+                    <td>Lista de URLs (strings u objetos <code>{ name?, url, prefix? }</code>).</td>
+                  </tr>
+                  <tr>
+                    <td><code>org</code> / <code>repoPrefix</code> / <code>remotePath</code></td>
+                    <td>Descubrimiento automático en GitHub vía CLI <code>gh</code>.</td>
+                  </tr>
+                  <tr>
+                    <td><code>alias</code></td>
+                    <td>Nombre del paquete en <code>node_modules/&lt;alias&gt;</code> (<code>@api</code>).</td>
+                  </tr>
+                  <tr>
+                    <td><code>proxyPrefix</code></td>
+                    <td>Prefijo intermedio opcional (ej. <code>/proxy</code>).</td>
+                  </tr>
+                  <tr>
+                    <td><code>projects</code></td>
+                    <td>Rutas relativas de proyectos Vite (soporta <code>*</code>).</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__inner">
+      <p><strong>@dev_tools_cli/auto-openapi</strong> · DevToolsCli · Licencia MIT</p>
+      <div class="footer__links">
+        <a href="#instalacion">Instalación</a>
+        <a href="#configuracion">Configuración</a>
+        <a href="#referencia">Referencia</a>
+        <a href="https://github.com/DevToolsCli/auto-openapi" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
