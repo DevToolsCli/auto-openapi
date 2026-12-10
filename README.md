@@ -1,5 +1,7 @@
 # `@dev_tools_cli/auto-openapi`
 
+> Parte de [**DevToolsCli**](https://github.com/DevToolsCli) · [Documentación](https://devtoolscli.github.io/auto-openapi/) · [Catálogo de herramientas](https://devtoolscli.github.io/.github/)
+
 Mantener clientes tipados a partir de uno o varios OpenAPI suele llenar el repositorio de archivos generados (`openapi/`, `orval.config.ts`, `src/api/`), ruido en `git status` y configuración repetida en cada proyecto Vite.
 
 `@dev_tools_cli/auto-openapi` descarga y fusiona tus especificaciones OpenAPI, genera automáticamente un cliente tipado con Orval (`fetch` nativo) dentro de `node_modules/@api` —fuera de Git— y conecta el alias y el plugin en tus archivos `vite.config.*`.
