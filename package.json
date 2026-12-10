@@ -1,6 +1,6 @@
 {
   "name": "@dev_tools_cli/auto-openapi",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Automatic OpenAPI fetcher, merger, Orval fetch client generator into node_modules/@api, and Vite plugin/config injector",
   "license": "MIT",
   "type": "module",

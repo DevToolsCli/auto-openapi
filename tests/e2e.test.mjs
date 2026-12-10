@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -161,6 +161,16 @@ test('E2E monorepo: generates node_modules/@api, passes tsc (bundler & nodenext)
     );
 
     writeFileSync(
+      join(workspace, '.gitignore'),
+      `node_modules\ndist\n`
+    );
+
+    writeFileSync(
+      join(workspace, 'apps', 'web', '.gitignore'),
+      `dist\n`
+    );
+
+    writeFileSync(
       join(workspace, 'apps', 'web', 'vite.config.ts'),
       `import { defineConfig } from 'vite';\n\nexport default defineConfig({\n  plugins: [],\n});\n`
     );
@@ -182,6 +192,20 @@ test('E2E monorepo: generates node_modules/@api, passes tsc (bundler & nodenext)
     assert.equal(firstRun.primaryDir, join(workspace, 'node_modules', '@api'));
     assert.equal(firstRun.viteConfigsUpdated.length, 2);
     assert.equal(firstRun.viteConfigsUnchanged.length, 0);
+    assert.equal(firstRun.ambientTypesUpdated.length, 2);
+
+    // Verify ambient .d.ts files were generated in src/ (when present) and project root (otherwise)
+    const webAmbientDts = join(workspace, 'apps', 'web', 'src', 'auto-openapi.d.ts');
+    const adminAmbientDts = join(workspace, 'apps', 'admin', 'auto-openapi.d.ts');
+    assert.ok(existsSync(webAmbientDts), 'Expected apps/web/src/auto-openapi.d.ts');
+    assert.ok(existsSync(adminAmbientDts), 'Expected apps/admin/auto-openapi.d.ts');
+    assert.match(readFileSync(webAmbientDts, 'utf8'), /declare module '@api'/);
+    assert.match(readFileSync(webAmbientDts, 'utf8'), /export namespace auth/);
+    assert.match(readFileSync(webAmbientDts, 'utf8'), /export type LoginRequest/);
+
+    // Verify .gitignore updated idempotently (project .gitignore for web, root .gitignore for admin)
+    assert.match(readFileSync(join(workspace, 'apps', 'web', '.gitignore'), 'utf8'), /^src\/auto-openapi\.d\.ts$/m);
+    assert.match(readFileSync(join(workspace, '.gitignore'), 'utf8'), /^auto-openapi\.d\.ts$/m);
 
     // 2. Verify generated contract files
     for (const file of ['package.json', 'api.js', 'api.d.ts', 'openapi.json', 'meta.json']) {
@@ -204,10 +228,11 @@ test('E2E monorepo: generates node_modules/@api, passes tsc (bundler & nodenext)
     assert.ok(openapi.components.schemas.Auth_SharedError);
     assert.ok(openapi.components.schemas.Usuarios_SharedError);
 
-    // 3. Second run must be idempotent on vite.config.ts files
+    // 3. Second run must be idempotent on vite.config.ts and .gitignore files
     const secondRun = await runAutoOpenApi({ cwd: workspace, logger: silentLogger });
     assert.equal(secondRun.viteConfigsUpdated.length, 0);
     assert.equal(secondRun.viteConfigsUnchanged.length, 2);
+    assert.equal(secondRun.gitignoresUpdated.length, 0);
 
     // 4. Write consumer app source importing `api, { auth, usuarios } from '@api'`
     writeFileSync(
@@ -270,6 +295,67 @@ console.log(runDemo());
       )
     );
     await execFileAsync(TSC_BIN, ['-p', join(workspace, 'apps', 'web', 'tsconfig.nodenext.json')]);
+
+    // 6b. Verify real tsserver auto-import suggests `api` and `auth` without an existing import
+    writeFileSync(
+      join(workspace, 'apps', 'web', 'tsconfig.json'),
+      readFileSync(join(workspace, 'apps', 'web', 'tsconfig.bundler.json'), 'utf8')
+    );
+    const probeFile = join(workspace, 'apps', 'web', 'src', 'probe.ts');
+    writeFileSync(probeFile, 'export function testAutoImport() {\n  api\n}\n');
+    const tsserverCompletions = await new Promise((resolvePromise, rejectPromise) => {
+      const tsserverPath = join(REPO_ROOT, 'node_modules', 'typescript', 'lib', 'tsserver.js');
+      const proc = spawn(process.execPath, [tsserverPath], { stdio: ['pipe', 'pipe', 'pipe'] });
+      let buffer = '';
+      const timer = setTimeout(() => {
+        proc.kill();
+        rejectPromise(new Error('tsserver timed out waiting for completionInfo'));
+      }, 10000);
+      proc.stdout.on('data', (chunk) => {
+        buffer += chunk.toString();
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+        for (const line of lines) {
+          if (!line.startsWith('{')) continue;
+          try {
+            const msg = JSON.parse(line);
+            if (msg.type === 'response' && msg.command === 'completionInfo') {
+              clearTimeout(timer);
+              proc.kill();
+              resolvePromise(msg.body?.entries ?? []);
+            }
+          } catch {
+            // ignore non-JSON frames
+          }
+        }
+      });
+      const send = (payload) => proc.stdin.write(`${JSON.stringify(payload)}\n`);
+      send({
+        seq: 1,
+        type: 'request',
+        command: 'configure',
+        arguments: {
+          preferences: {
+            includeCompletionsForModuleExports: true,
+            includeCompletionsForImportStatements: true,
+          },
+        },
+      });
+      send({ seq: 2, type: 'request', command: 'open', arguments: { file: probeFile } });
+      setTimeout(() => {
+        send({
+          seq: 3,
+          type: 'request',
+          command: 'completionInfo',
+          arguments: { file: probeFile, line: 2, offset: 6 },
+        });
+      }, 1000);
+    });
+    const apiSuggestion = tsserverCompletions.find(
+      (entry) => entry.name === 'api' && (entry.source === '@api' || entry.data?.moduleSpecifier === '@api')
+    );
+    assert.ok(apiSuggestion, 'Expected tsserver auto-import suggestion for `api` from `@api`');
+    rmSync(probeFile, { force: true });
 
     // 7. Verify Vite build bundles `@api` cleanly into `dist/`
     writeFileSync(
@@ -354,6 +440,13 @@ test('CLI binary supports --init and --alias override in standalone project', as
 
     assert.ok(existsSync(join(dir, 'node_modules', '@custom-api', 'api.js')));
     assert.ok(existsSync(join(dir, 'node_modules', '@custom-api', 'api.d.ts')));
+    assert.ok(existsSync(join(dir, 'auto-openapi.d.ts')));
+    assert.match(readFileSync(join(dir, 'auto-openapi.d.ts'), 'utf8'), /declare module '@custom-api'/);
+
+    // Verify --no-types skips generating auto-openapi.d.ts
+    rmSync(join(dir, 'auto-openapi.d.ts'), { force: true });
+    await execFileAsync(process.execPath, [CLI_BIN, '--alias', '@custom-api', '--no-types'], { cwd: dir });
+    assert.ok(!existsSync(join(dir, 'auto-openapi.d.ts')));
     const meta = JSON.parse(
       readFileSync(join(dir, 'node_modules', '@custom-api', 'meta.json'), 'utf8')
     );

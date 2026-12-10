@@ -8,6 +8,7 @@ interface ParsedArgs {
   configPath?: string;
   alias?: string;
   inject: boolean;
+  ambientTypes: boolean;
   init: boolean;
   verbose: boolean;
   help: boolean;
@@ -17,6 +18,7 @@ interface ParsedArgs {
 function parseCliArgs(argv: string[]): ParsedArgs {
   const result: ParsedArgs = {
     inject: true,
+    ambientTypes: true,
     init: false,
     verbose: false,
     help: false,
@@ -33,6 +35,8 @@ function parseCliArgs(argv: string[]): ParsedArgs {
       result.init = true;
     } else if (arg === '--no-inject') {
       result.inject = false;
+    } else if (arg === '--no-types') {
+      result.ambientTypes = false;
     } else if (arg === '--verbose') {
       result.verbose = true;
     } else if (arg === '--config' || arg === '-c') {
@@ -78,6 +82,7 @@ Opciones:
                         (por defecto busca auto-openapi.jsonc o auto-openapi.json)
   -a, --alias <alias>   Sobrescribe el alias del paquete generado (default: @api)
       --no-inject       No modifica los archivos vite.config.* detectados
+      --no-types        No genera auto-openapi.d.ts para auto-import en los proyectos
       --init            Crea un archivo auto-openapi.jsonc con comentarios guía
       --verbose         Muestra logs detallados
   -v, --version         Muestra la versión
@@ -111,6 +116,7 @@ async function main(): Promise<void> {
     configPath: args.configPath,
     alias: args.alias,
     inject: args.inject,
+    ambientTypes: args.ambientTypes,
     verbose: args.verbose,
     logger,
   });

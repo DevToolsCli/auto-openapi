@@ -78,6 +78,7 @@ Soporta comentarios (`//`, `/* */`) y dos modos para leer tus especificaciones:
 | `-c, --config <ruta>` | Usa un archivo de configuración específico |
 | `-a, --alias <alias>` | Cambia el alias generado (default: `@api`) |
 | `--no-inject` | Genera el cliente sin modificar `vite.config.*` |
+| `--no-types` | Omite la generación de `auto-openapi.d.ts` para auto-import en los proyectos |
 | `--verbose` | Muestra logs detallados |
 
 ---
@@ -93,7 +94,7 @@ node_modules/@api/
 └── package.json
 ```
 
-La CLI inyecta automáticamente el plugin `autoOpenApi({ alias })` de `@dev_tools_cli/auto-openapi/vite` en cada `vite.config.*` detectado sin duplicarlo.
+La CLI inyecta automáticamente el plugin `autoOpenApi({ alias })` de `@dev_tools_cli/auto-openapi/vite` en cada `vite.config.*` detectado sin duplicarlo, y genera `src/auto-openapi.d.ts` (ignorado automáticamente en `.gitignore`) para que VS Code / TypeScript ofrezcan auto-import al escribir `api` o cualquier servicio sin escribir el `import` antes.
 
 ## Licencia
 

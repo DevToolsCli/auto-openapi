@@ -1,3 +1,14 @@
+import {
+  AMBIENT_DTS_FILENAME,
+  buildAmbientDeclarationSource,
+  emitAmbientDeclarations,
+  extractExportedTypesFromDts,
+  resolveAmbientDtsLocation,
+  type AmbientServiceTypes,
+  type EmitAmbientTypesOptions,
+  type EmitAmbientTypesResult,
+  type ExportedTypeInfo,
+} from './codegen/emit-ambient-types.js';
 import { emitGeneratedPackage } from './codegen/emit-package.js';
 import { runOrvalForServices } from './codegen/orval-runner.js';
 import { resolveTargetPackageDirs } from './codegen/resolve-target.js';
@@ -35,9 +46,13 @@ import type {
 } from './types.js';
 
 export type {
+  AmbientServiceTypes,
   AutoOpenApiConfig,
   DiscoveredViteProject,
+  EmitAmbientTypesOptions,
+  EmitAmbientTypesResult,
   ExecGhFn,
+  ExportedTypeInfo,
   FetchedSpec,
   InjectResult,
   Logger,
@@ -51,10 +66,14 @@ export type {
 };
 
 export {
+  AMBIENT_DTS_FILENAME,
   DEFAULT_ALIAS,
   DEFAULT_CONFIG_TEMPLATE,
   applyPathPrefix,
+  buildAmbientDeclarationSource,
   discoverViteProjects,
+  emitAmbientDeclarations,
+  extractExportedTypesFromDts,
   fetchFromGithub,
   fetchFromUrls,
   initConfigFile,
@@ -66,6 +85,7 @@ export {
   normalizePrefix,
   normalizeServiceSpec,
   parseJsonc,
+  resolveAmbientDtsLocation,
   resolveTargetPackageDirs,
   stripJsonc,
 };
@@ -76,6 +96,8 @@ export interface RunAutoOpenApiOptions {
   alias?: string;
   /** Si es false, omite la inyección automática en los archivos `vite.config.*`. Default: true. */
   inject?: boolean;
+  /** Si es false, omite la generación de `auto-openapi.d.ts` (auto-import en VS Code / tsserver). Default: true. */
+  ambientTypes?: boolean;
   verbose?: boolean;
   logger?: Logger;
   /** Inyección para testing (reemplaza `globalThis.fetch` en modo `urls`). */
@@ -93,6 +115,8 @@ export interface RunAutoOpenApiResult {
   viteConfigsUpdated: string[];
   viteConfigsUnchanged: string[];
   viteConfigsSkipped: Array<{ path: string; reason: string }>;
+  ambientTypesUpdated: string[];
+  gitignoresUpdated: string[];
 }
 
 export function createConsoleLogger(verbose = false): Logger {
@@ -204,6 +228,24 @@ export async function runAutoOpenApi(
     }
   }
 
+  // 8. Emit ambient `auto-openapi.d.ts` declarations for VS Code / tsserver auto-imports
+  let ambientTypesUpdated: string[] = [];
+  let gitignoresUpdated: string[] = [];
+
+  if (options.ambientTypes !== false) {
+    const ambientResult = await emitAmbientDeclarations({
+      rootDir: config.rootDir,
+      alias: config.alias,
+      primaryDir: emitResult.primaryDir,
+      extraDirs: emitResult.extraDirs,
+      projectDirs: discoveredProjects.map((p) => p.projectDir),
+      apis: emitResult.meta.apis,
+      logger,
+    });
+    ambientTypesUpdated = ambientResult.ambientTypesUpdated;
+    gitignoresUpdated = ambientResult.gitignoresUpdated;
+  }
+
   logger.info(
     `Listo: ${emitResult.meta.apis.length} API(s) generadas en ${emitResult.primaryDir} (alias "${config.alias}").`
   );
@@ -217,5 +259,7 @@ export async function runAutoOpenApi(
     viteConfigsUpdated,
     viteConfigsUnchanged,
     viteConfigsSkipped,
+    ambientTypesUpdated,
+    gitignoresUpdated,
   };
 }
