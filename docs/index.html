@@ -42,7 +42,7 @@
           rel="noopener"
         >
           <span class="status-dot" aria-hidden="true"></span>
-          <span data-github-repo="DevToolsCli/auto-openapi">v0.1.1</span>
+          <span data-github-repo="DevToolsCli/auto-openapi">v0.2.0</span>
         </a>
         <button
           type="button"
@@ -447,8 +447,16 @@ export default defineConfig({
                     <td>Genera el paquete sin modificar los archivos <code>vite.config.*</code>.</td>
                   </tr>
                   <tr>
-                    <td><code>--no-types</code></td>
-                    <td>Omite la generación de <code>auto-openapi.d.ts</code> para auto-import en los proyectos.</td>
+                    <td><code>--no-auto-vscode</code></td>
+                    <td>Omite la auto-instalación de la extensión VS Code (<code>.vsix</code>).</td>
+                  </tr>
+                  <tr>
+                    <td><code>--install-vscode</code></td>
+                    <td>Instala o actualiza la extensión VS Code empaquetada.</td>
+                  </tr>
+                  <tr>
+                    <td><code>--vscode-status</code></td>
+                    <td>Muestra el estado de la extensión VS Code instalada.</td>
                   </tr>
                   <tr>
                     <td><code>--verbose</code></td>

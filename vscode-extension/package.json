@@ -1,0 +1,91 @@
+{
+  "name": "auto-openapi-vscode",
+  "displayName": "Auto OpenAPI",
+  "description": "Smart auto-imports for @api and generated services, HTTP route hover docs, QuickFix imports, endpoint explorer, and 1-click regeneration for @dev_tools_cli/auto-openapi.",
+  "version": "0.2.0",
+  "publisher": "devtoolscli",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DevToolsCli/auto-openapi.git"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Programming Languages",
+    "Snippets"
+  ],
+  "keywords": [
+    "openapi",
+    "orval",
+    "vite",
+    "auto-import",
+    "typescript",
+    "devtools"
+  ],
+  "activationEvents": [
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact",
+    "onLanguage:javascript",
+    "onLanguage:javascriptreact",
+    "workspaceContains:auto-openapi.jsonc",
+    "workspaceContains:auto-openapi.json",
+    "onCommand:autoOpenApi.showMenu",
+    "onCommand:autoOpenApi.regenerate",
+    "onCommand:autoOpenApi.exploreEndpoints",
+    "onCommand:autoOpenApi.openConfig",
+    "onCommand:autoOpenApi.refresh"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "autoOpenApi.showMenu",
+        "title": "Auto OpenAPI: Menú rápido",
+        "category": "Auto OpenAPI"
+      },
+      {
+        "command": "autoOpenApi.regenerate",
+        "title": "Auto OpenAPI: Regenerar cliente (@api)",
+        "category": "Auto OpenAPI"
+      },
+      {
+        "command": "autoOpenApi.exploreEndpoints",
+        "title": "Auto OpenAPI: Explorar e insertar endpoint",
+        "category": "Auto OpenAPI"
+      },
+      {
+        "command": "autoOpenApi.openConfig",
+        "title": "Auto OpenAPI: Abrir archivo de configuración",
+        "category": "Auto OpenAPI"
+      },
+      {
+        "command": "autoOpenApi.refresh",
+        "title": "Auto OpenAPI: Refrescar índice OpenAPI",
+        "category": "Auto OpenAPI"
+      }
+    ],
+    "configuration": {
+      "title": "Auto OpenAPI",
+      "properties": {
+        "autoOpenApi.enableAutoImport": {
+          "type": "boolean",
+          "default": true,
+          "description": "Sugiere auto-imports para `api` y cada servicio generado desde `@api` (u otro alias configurado) sin necesidad de archivos `.d.ts` adicionales."
+        },
+        "autoOpenApi.enableHover": {
+          "type": "boolean",
+          "default": true,
+          "description": "Muestra documentación HTTP (método, ruta, descripción y códigos de respuesta) al pasar el cursor sobre métodos de `@api`."
+        },
+        "autoOpenApi.restartTsServerOnRegenerate": {
+          "type": "boolean",
+          "default": true,
+          "description": "Reinicia el servidor de TypeScript tras regenerar `@api` desde la extensión para refrescar tipos al instante."
+        }
+      }
+    }
+  }
+}

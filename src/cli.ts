@@ -2,13 +2,25 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createConsoleLogger, initConfigFile, runAutoOpenApi } from './index.js';
+import {
+  createConsoleLogger,
+  ensureVsCodeExtensionInstalled,
+  getVsCodeExtensionStatus,
+  initConfigFile,
+  installVsCodeExtension,
+  runAutoOpenApi,
+  uninstallVsCodeExtension,
+} from './index.js';
 
 interface ParsedArgs {
   configPath?: string;
   alias?: string;
+  editor?: string;
   inject: boolean;
-  ambientTypes: boolean;
+  autoVscode: boolean;
+  installVscode: boolean;
+  uninstallVscode: boolean;
+  vscodeStatus: boolean;
   init: boolean;
   verbose: boolean;
   help: boolean;
@@ -18,7 +30,10 @@ interface ParsedArgs {
 function parseCliArgs(argv: string[]): ParsedArgs {
   const result: ParsedArgs = {
     inject: true,
-    ambientTypes: true,
+    autoVscode: true,
+    installVscode: false,
+    uninstallVscode: false,
+    vscodeStatus: false,
     init: false,
     verbose: false,
     help: false,
@@ -35,8 +50,20 @@ function parseCliArgs(argv: string[]): ParsedArgs {
       result.init = true;
     } else if (arg === '--no-inject') {
       result.inject = false;
-    } else if (arg === '--no-types') {
-      result.ambientTypes = false;
+    } else if (arg === '--no-auto-vscode') {
+      result.autoVscode = false;
+    } else if (arg === '--install-vscode') {
+      result.installVscode = true;
+    } else if (arg === '--uninstall-vscode') {
+      result.uninstallVscode = true;
+    } else if (arg === '--vscode-status') {
+      result.vscodeStatus = true;
+    } else if (arg === '--editor') {
+      const value = argv[++i];
+      if (!value) throw new Error('La opción --editor requiere un comando (ej. code, cursor, windsurf).');
+      result.editor = value;
+    } else if (arg.startsWith('--editor=')) {
+      result.editor = arg.slice('--editor='.length);
     } else if (arg === '--verbose') {
       result.verbose = true;
     } else if (arg === '--config' || arg === '-c') {
@@ -78,15 +105,19 @@ Uso:
   auto-openapi [opciones]
 
 Opciones:
-  -c, --config <ruta>   Ruta al archivo de configuración JSON/JSONC
-                        (por defecto busca auto-openapi.jsonc o auto-openapi.json)
-  -a, --alias <alias>   Sobrescribe el alias del paquete generado (default: @api)
-      --no-inject       No modifica los archivos vite.config.* detectados
-      --no-types        No genera auto-openapi.d.ts para auto-import en los proyectos
-      --init            Crea un archivo auto-openapi.jsonc con comentarios guía
-      --verbose         Muestra logs detallados
-  -v, --version         Muestra la versión
-  -h, --help            Muestra esta ayuda
+  -c, --config <ruta>     Ruta al archivo de configuración JSON/JSONC
+                          (por defecto busca auto-openapi.jsonc o auto-openapi.json)
+  -a, --alias <alias>     Sobrescribe el alias del paquete generado (default: @api)
+      --no-inject         No modifica los archivos vite.config.* detectados
+      --no-auto-vscode    Omite la auto-instalación de la extensión VS Code en esta ejecución
+      --install-vscode    Instala o actualiza la extensión VS Code empaquetada (.vsix)
+      --uninstall-vscode  Desinstala la extensión VS Code y desactiva la auto-instalación
+      --vscode-status     Muestra el estado de la extensión VS Code empaquetada
+      --editor <cmd>      Editor objetivo para los comandos VS Code (code, cursor, windsurf, agy, codium)
+      --init              Crea un archivo auto-openapi.jsonc con comentarios guía
+      --verbose           Muestra logs detallados
+  -v, --version           Muestra la versión
+  -h, --help              Muestra esta ayuda
 `);
 }
 
@@ -105,6 +136,33 @@ async function main(): Promise<void> {
 
   const logger = createConsoleLogger(args.verbose);
 
+  if (args.vscodeStatus) {
+    const status = getVsCodeExtensionStatus({ editor: args.editor });
+    console.log(JSON.stringify(status, null, 2));
+    return;
+  }
+
+  if (args.installVscode) {
+    const res = installVsCodeExtension({ editor: args.editor });
+    if (res.action === 'failed') {
+      logger.error(res.message ?? 'No se pudo instalar la extensión VS Code.');
+      process.exitCode = 1;
+      return;
+    }
+    logger.info(res.message ?? 'Extensión VS Code instalada.');
+    return;
+  }
+
+  if (args.uninstallVscode) {
+    const res = uninstallVsCodeExtension({ editor: args.editor });
+    if (!res.ok) {
+      logger.warn(res.message);
+      return;
+    }
+    logger.info(res.message);
+    return;
+  }
+
   if (args.init) {
     const created = initConfigFile(process.cwd());
     logger.info(`Archivo de configuración creado en ${created}`);
@@ -116,8 +174,13 @@ async function main(): Promise<void> {
     configPath: args.configPath,
     alias: args.alias,
     inject: args.inject,
-    ambientTypes: args.ambientTypes,
     verbose: args.verbose,
+    logger,
+  });
+
+  ensureVsCodeExtensionInstalled({
+    disabled: !args.autoVscode,
+    editor: args.editor,
     logger,
   });
 }

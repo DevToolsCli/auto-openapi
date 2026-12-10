@@ -78,7 +78,11 @@ Soporta comentarios (`//`, `/* */`) y dos modos para leer tus especificaciones:
 | `-c, --config <ruta>` | Usa un archivo de configuración específico |
 | `-a, --alias <alias>` | Cambia el alias generado (default: `@api`) |
 | `--no-inject` | Genera el cliente sin modificar `vite.config.*` |
-| `--no-types` | Omite la generación de `auto-openapi.d.ts` para auto-import en los proyectos |
+| `--no-auto-vscode` | Omite la auto-instalación de la extensión VS Code en esta ejecución |
+| `--install-vscode` | Instala o actualiza manualmente la extensión VS Code empaquetada (`.vsix`) |
+| `--uninstall-vscode` | Desinstala la extensión VS Code y desactiva la auto-instalación |
+| `--vscode-status` | Muestra el estado de la extensión VS Code detectada |
+| `--editor <cmd>` | Editor objetivo (`code`, `cursor`, `windsurf`, `agy`, `codium`) |
 | `--verbose` | Muestra logs detallados |
 
 ---
@@ -94,7 +98,19 @@ node_modules/@api/
 └── package.json
 ```
 
-La CLI inyecta automáticamente el plugin `autoOpenApi({ alias })` de `@dev_tools_cli/auto-openapi/vite` en cada `vite.config.*` detectado sin duplicarlo, y genera `src/auto-openapi.d.ts` (ignorado automáticamente en `.gitignore`) para que VS Code / TypeScript ofrezcan auto-import al escribir `api` o cualquier servicio sin escribir el `import` antes.
+La CLI inyecta automáticamente el plugin `autoOpenApi({ alias })` de `@dev_tools_cli/auto-openapi/vite` en cada `vite.config.*` detectado sin duplicarlo, **sin generar archivos fuera de `node_modules/@api/`**.
+
+---
+
+## Extensión de VS Code (`devtoolscli.auto-openapi-vscode`)
+
+`@dev_tools_cli/auto-openapi` incluye una extensión de VS Code empaquetada (`.vsix`) que se **auto-instala en la primera ejecución** cuando detecta `code`, `cursor`, `windsurf`, `agy` o `codium` (y se omite automáticamente en CI o con `--no-auto-vscode` / `AUTO_OPENAPI_NO_AUTO_VSCODE=1`):
+
+- **Auto-import instantáneo:** escribe `api` o cualquier servicio (`auth`, `usuarios`, …) sin `import` previo y acéptalo para insertar o fusionar `import api from "@api"` / `import { auth } from "@api"`.
+- **Autocompletado de specifiers:** sugiere `@api` (o tu alias personalizado) dentro de `import ... from "@`.
+- **Hover HTTP enriquecido:** al pasar el cursor sobre `api.auth.postAuthLogin` o `auth.getHealth` muestra método HTTP, ruta real, resumen y códigos de respuesta desde `openapi.json`.
+- **QuickFix (`Ctrl+.`):** importa rápidamente `api` o servicios faltantes.
+- **Explorador de endpoints + barra de estado:** busca endpoints por ruta/método e inserta la llamada tipada con auto-import, o regenera `@api` en 1 clic reiniciando `tsserver`.
 
 ## Licencia
 
