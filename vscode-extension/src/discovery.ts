@@ -442,3 +442,132 @@ export function findAutoOpenApiContext(startPath: string): AutoOpenApiProjectCon
     endpoints: [],
   };
 }
+
+function statMtimeMsSafe(filePath: string | null): number | null {
+  if (!filePath) return null;
+  try {
+    return fs.statSync(filePath).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
+interface CacheEntry {
+  ctx: AutoOpenApiProjectContext | null;
+  checkedAt: number;
+  metaPath: string | null;
+  metaMtimeMs: number | null;
+  configPath: string | null;
+  configMtimeMs: number | null;
+}
+
+function buildCacheEntry(ctx: AutoOpenApiProjectContext | null, now: number): CacheEntry {
+  const metaPath = ctx?.packageDir ? path.join(ctx.packageDir, 'meta.json') : null;
+  const configPath = ctx?.configPath ?? null;
+  return {
+    ctx,
+    checkedAt: now,
+    metaPath,
+    metaMtimeMs: statMtimeMsSafe(metaPath),
+    configPath,
+    configMtimeMs: statMtimeMsSafe(configPath),
+  };
+}
+
+function hasContextChanged(
+  prev: AutoOpenApiProjectContext | null,
+  next: AutoOpenApiProjectContext | null
+): boolean {
+  if (!prev && !next) return false;
+  if (!prev || !next) return true;
+  return (
+    prev.generated !== next.generated ||
+    prev.alias !== next.alias ||
+    prev.services.length !== next.services.length ||
+    prev.endpoints.length !== next.endpoints.length ||
+    prev.meta?.generatedAt !== next.meta?.generatedAt
+  );
+}
+
+/**
+ * Self-validating cache for `findAutoOpenApiContext`:
+ * - Works even when `node_modules/@api/meta.json` lives outside the opened VS Code
+ *   workspace folder (e.g. monorepo root while editing `packages/page-login`).
+ * - Never relies on VS Code's FileSystemWatcher (which excludes `node_modules` by default).
+ * - Detects creation, regeneration, or deletion (e.g. `npm install`) of `meta.json` via fast `statSync`.
+ */
+export class AutoOpenApiContextCache {
+  private readonly entries = new Map<string, CacheEntry>();
+
+  constructor(
+    private readonly options: {
+      revalidateIntervalMs?: number;
+      onContextChange?: () => void;
+      now?: () => number;
+    } = {}
+  ) {}
+
+  private get revalidateIntervalMs(): number {
+    return this.options.revalidateIntervalMs ?? 300;
+  }
+
+  private getNow(): number {
+    return this.options.now ? this.options.now() : Date.now();
+  }
+
+  getForPath(filePath: string): AutoOpenApiProjectContext | null {
+    const resolved = path.resolve(filePath);
+    let dir = resolved;
+    try {
+      if (!fs.existsSync(resolved) || fs.statSync(resolved).isFile()) {
+        dir = path.dirname(resolved);
+      }
+    } catch {
+      dir = path.dirname(resolved);
+    }
+
+    const now = this.getNow();
+    const existing = this.entries.get(dir);
+
+    if (existing) {
+      if (now - existing.checkedAt < this.revalidateIntervalMs) {
+        return existing.ctx;
+      }
+
+      if (existing.ctx?.generated && existing.metaPath) {
+        const currentMetaMtime = statMtimeMsSafe(existing.metaPath);
+        const currentConfigMtime = statMtimeMsSafe(existing.configPath);
+        if (
+          currentMetaMtime !== null &&
+          currentMetaMtime === existing.metaMtimeMs &&
+          currentConfigMtime === existing.configMtimeMs
+        ) {
+          existing.checkedAt = now;
+          return existing.ctx;
+        }
+      }
+
+      const fresh = findAutoOpenApiContext(filePath);
+      const changed = hasContextChanged(existing.ctx, fresh);
+      this.entries.set(dir, buildCacheEntry(fresh, now));
+      if (changed) {
+        this.options.onContextChange?.();
+      }
+      return fresh;
+    }
+
+    const fresh = findAutoOpenApiContext(filePath);
+    this.entries.set(dir, buildCacheEntry(fresh, now));
+    return fresh;
+  }
+
+  markStale(): void {
+    for (const entry of this.entries.values()) {
+      entry.checkedAt = 0;
+    }
+  }
+
+  clear(): void {
+    this.entries.clear();
+  }
+}

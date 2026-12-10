@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as vscode from 'vscode';
 import {
-  findAutoOpenApiContext,
+  AutoOpenApiContextCache,
   type AutoOpenApiProjectContext,
   type EndpointInfo,
   type ServiceIndex,
@@ -25,16 +25,17 @@ const SUPPORTED_LANGUAGES: vscode.DocumentSelector = [
 ];
 
 class ProjectContextCache {
-  private readonly cache = new Map<string, AutoOpenApiProjectContext | null>();
+  private readonly inner: AutoOpenApiContextCache;
+
+  constructor(onContextChange?: () => void) {
+    this.inner = new AutoOpenApiContextCache({
+      revalidateIntervalMs: 300,
+      onContextChange,
+    });
+  }
 
   getForPath(filePath: string): AutoOpenApiProjectContext | null {
-    const dir = path.dirname(path.resolve(filePath));
-    if (this.cache.has(dir)) {
-      return this.cache.get(dir) ?? null;
-    }
-    const ctx = findAutoOpenApiContext(filePath);
-    this.cache.set(dir, ctx);
-    return ctx;
+    return this.inner.getForPath(filePath);
   }
 
   getActive(): AutoOpenApiProjectContext | null {
@@ -44,14 +45,18 @@ class ProjectContextCache {
       if (ctx) return ctx;
     }
     for (const folder of vscode.workspace.workspaceFolders ?? []) {
-      const ctx = findAutoOpenApiContext(folder.uri.fsPath);
+      const ctx = this.getForPath(folder.uri.fsPath);
       if (ctx) return ctx;
     }
     return null;
   }
 
+  markStale(): void {
+    this.inner.markStale();
+  }
+
   clear(): void {
-    this.cache.clear();
+    this.inner.clear();
   }
 }
 
@@ -177,9 +182,13 @@ class AutoOpenApiCompletionProvider implements vscode.CompletionItemProvider {
     ) {
       const edit = computeAutoImportEdit(docText, ctx.alias, 'api', true);
       if (edit) {
-        const item = new vscode.CompletionItem('api', vscode.CompletionItemKind.Variable);
+        const item = new vscode.CompletionItem(
+          { label: 'api', description: ctx.alias },
+          vscode.CompletionItemKind.Variable
+        );
         item.range = replaceRange;
         item.insertText = 'api';
+        item.filterText = 'api';
         item.sortText = '0_auto_openapi_api';
         item.detail = `Auto-importar desde "${ctx.alias}"`;
         item.documentation = formatAliasHover(ctx);
@@ -196,9 +205,13 @@ class AutoOpenApiCompletionProvider implements vscode.CompletionItemProvider {
       const edit = computeAutoImportEdit(docText, ctx.alias, svc.name, false);
       if (!edit) continue;
 
-      const item = new vscode.CompletionItem(svc.name, vscode.CompletionItemKind.Module);
+      const item = new vscode.CompletionItem(
+        { label: svc.name, description: ctx.alias },
+        vscode.CompletionItemKind.Module
+      );
       item.range = replaceRange;
       item.insertText = svc.name;
+      item.filterText = svc.name;
       item.sortText = `1_auto_openapi_${svc.name}`;
       item.detail = `Auto-importar { ${svc.name} } desde "${ctx.alias}"`;
       item.documentation = formatServiceHover(svc, ctx.alias);
@@ -344,26 +357,34 @@ function runAutoOpenApiRegenerate(rootDir: string): Promise<{ ok: boolean; outpu
 }
 
 export function activate(context: vscode.ExtensionContext): void {
-  const cache = new ProjectContextCache();
+  let updateStatusBar = () => {};
+  const cache = new ProjectContextCache(() => updateStatusBar());
 
   const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 45);
   statusBarItem.command = 'autoOpenApi.showMenu';
 
-  const updateStatusBar = () => {
-    const ctx = cache.getActive();
-    if (!ctx) {
-      statusBarItem.hide();
-      return;
-    }
+  let updatingStatusBar = false;
+  updateStatusBar = () => {
+    if (updatingStatusBar) return;
+    updatingStatusBar = true;
+    try {
+      const ctx = cache.getActive();
+      if (!ctx) {
+        statusBarItem.hide();
+        return;
+      }
 
-    if (ctx.generated) {
-      statusBarItem.text = `$(cloud) ${ctx.alias} (${ctx.services.length})`;
-      statusBarItem.tooltip = `Auto OpenAPI: ${ctx.services.length} API(s), ${ctx.endpoints.length} endpoints · clic para menú`;
-    } else {
-      statusBarItem.text = `$(warning) ${ctx.alias} (sin generar)`;
-      statusBarItem.tooltip = `Auto OpenAPI: haz clic para ejecutar auto-openapi y generar ${ctx.alias}`;
+      if (ctx.generated) {
+        statusBarItem.text = `$(cloud) ${ctx.alias} (${ctx.services.length})`;
+        statusBarItem.tooltip = `Auto OpenAPI: ${ctx.services.length} API(s), ${ctx.endpoints.length} endpoints · clic para menú`;
+      } else {
+        statusBarItem.text = `$(warning) ${ctx.alias} (sin generar)`;
+        statusBarItem.tooltip = `Auto OpenAPI: haz clic para ejecutar auto-openapi y generar ${ctx.alias}`;
+      }
+      statusBarItem.show();
+    } finally {
+      updatingStatusBar = false;
     }
-    statusBarItem.show();
   };
 
   updateStatusBar();
@@ -590,7 +611,20 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   context.subscriptions.push(
-    vscode.window.onDidChangeActiveTextEditor(() => updateStatusBar())
+    vscode.window.onDidChangeActiveTextEditor(() => {
+      cache.markStale();
+      updateStatusBar();
+    }),
+    vscode.window.onDidChangeWindowState((state) => {
+      if (state.focused) {
+        cache.markStale();
+        updateStatusBar();
+      }
+    }),
+    vscode.window.onDidCloseTerminal(() => {
+      cache.markStale();
+      updateStatusBar();
+    })
   );
 }
 

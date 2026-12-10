@@ -46,21 +46,36 @@ export function detectImportSpecifierContext(linePrefix: string): ImportSpecifie
 function isInsideStringOrComment(linePrefix: string): boolean {
   let quote: '"' | "'" | '`' | null = null;
   let escaped = false;
+  let templateExprDepth = 0;
+
   for (let i = 0; i < linePrefix.length; i++) {
     const ch = linePrefix[i];
     const next = linePrefix[i + 1];
+
     if (quote) {
       if (escaped) {
         escaped = false;
       } else if (ch === '\\') {
         escaped = true;
+      } else if (quote === '`' && ch === '$' && next === '{') {
+        // Enter template expression `${ ... }` — code inside is valid JS/TS
+        quote = null;
+        templateExprDepth++;
+        i++;
       } else if (ch === quote) {
         quote = null;
       }
       continue;
     }
+
     if (ch === '/' && next === '/') {
       return true;
+    }
+    if (ch === '}' && templateExprDepth > 0) {
+      // Exit `${ ... }` back into the enclosing template string
+      templateExprDepth--;
+      quote = '`';
+      continue;
     }
     if (ch === '"' || ch === "'" || ch === '`') {
       quote = ch;

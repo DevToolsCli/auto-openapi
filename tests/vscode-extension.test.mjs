@@ -116,6 +116,96 @@ test('VS Code discovery walks up from nested package to find config, meta.json, 
   }
 });
 
+test('AutoOpenApiContextCache automatically picks up newly generated, updated, and deleted node_modules/@api', () => {
+  const root = mkdtempSync(join(tmpdir(), 'auto-openapi-cache-'));
+  try {
+    mkdirSync(join(root, 'packages', 'page-login', 'src', 'main-app'), { recursive: true });
+    writeFileSync(join(root, 'auto-openapi.jsonc'), '{ "alias": "@api", "proxyPrefix": "/proxy" }');
+    const targetFile = join(root, 'packages', 'page-login', 'src', 'main-app', 'main-app.ts');
+    writeFileSync(targetFile, 'export class MainApp {}\n');
+
+    let fakeNow = 1_000;
+    let changeNotifications = 0;
+    const cache = new discovery.AutoOpenApiContextCache({
+      revalidateIntervalMs: 300,
+      now: () => fakeNow,
+      onContextChange: () => {
+        changeNotifications++;
+      },
+    });
+
+    // 1. Opened BEFORE auto-openapi ran (no node_modules/@api yet)
+    const initial = cache.getForPath(targetFile);
+    assert.ok(initial);
+    assert.equal(initial.generated, false);
+    assert.equal(initial.services.length, 0);
+
+    // 2. User runs `npm run openapi` in a terminal -> creates ../../node_modules/@api/meta.json
+    mkdirSync(join(root, 'node_modules', '@api', 'services'), { recursive: true });
+    const metaPath = join(root, 'node_modules', '@api', 'meta.json');
+    writeFileSync(
+      metaPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        alias: '@api',
+        proxyPrefix: '/proxy',
+        generatedAt: '2026-12-10T05:36:51.538Z',
+        apis: [{ name: 'auth', repo: 'api-auth', prefix: '/proxy/auth' }],
+      })
+    );
+
+    // Still within throttle window -> returns cached value
+    fakeNow += 100;
+    assert.equal(cache.getForPath(targetFile)?.generated, false);
+
+    // After revalidateIntervalMs -> automatically discovers generated @api!
+    fakeNow += 300;
+    const afterGen = cache.getForPath(targetFile);
+    assert.ok(afterGen);
+    assert.equal(afterGen.generated, true);
+    assert.deepEqual(
+      afterGen.services.map((s) => s.name),
+      ['auth']
+    );
+    assert.equal(changeNotifications, 1);
+
+    // 3. meta.json regenerated with a second service (bump mtime via rewrite + utimes-free wait via markStale + different content/mtime)
+    fakeNow += 500;
+    writeFileSync(
+      metaPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        alias: '@api',
+        proxyPrefix: '/proxy',
+        generatedAt: '2026-12-10T05:40:00.000Z',
+        apis: [
+          { name: 'auth', repo: 'api-auth', prefix: '/proxy/auth' },
+          { name: 'vehiculos', repo: 'api-vehiculos', prefix: '/proxy/vehiculos' },
+        ],
+      })
+    );
+    // Ensure mtime differs even on coarse filesystems
+    const nextTime = new Date(Date.now() + 5_000);
+    require('node:fs').utimesSync(metaPath, nextTime, nextTime);
+
+    const afterUpdate = cache.getForPath(targetFile);
+    assert.deepEqual(
+      afterUpdate?.services.map((s) => s.name),
+      ['auth', 'vehiculos']
+    );
+    assert.equal(changeNotifications, 2);
+
+    // 4. `npm install` wipes node_modules/@api -> cache detects deletion
+    rmSync(join(root, 'node_modules', '@api'), { recursive: true, force: true });
+    fakeNow += 500;
+    const afterWipe = cache.getForPath(targetFile);
+    assert.equal(afterWipe?.generated, false);
+    assert.equal(changeNotifications, 3);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('VS Code import context detection & auto-import edits insert and merge cleanly', () => {
   // Import specifier detection
   const specCtx = importEdits.detectImportSpecifierContext('import api from "@');
@@ -131,6 +221,11 @@ test('VS Code import context detection & auto-import edits insert and merge clea
   assert.equal(importEdits.detectBareIdentifierContext('  const api'), null);
   assert.equal(importEdits.detectBareIdentifierContext('  // api'), null);
   assert.equal(importEdits.detectBareIdentifierContext('  "api'), null);
+  assert.deepEqual(importEdits.detectBareIdentifierContext('  lit.html`<p>${api'), {
+    word: 'api',
+    startCol: 16,
+  });
+  assert.equal(importEdits.detectBareIdentifierContext('  lit.html`<p>${x} api'), null);
 
   // 1. Insert new default import matching file style (double quotes + semicolon)
   const doc1 = `import * as lit from "lit";\n\nconsole.log(api);\n`;
