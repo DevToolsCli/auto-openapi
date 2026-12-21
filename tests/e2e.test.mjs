@@ -394,3 +394,133 @@ test('Vite plugin reports clear error when generated package is missing', async 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Cache backup survives real npm install, and Vite plugin + CLI --restore self-heal node_modules/@api offline', async () => {
+  const server = await startSpecServer();
+  const workspace = mkdtempSync(join(tmpdir(), 'auto-openapi-npm-prune-'));
+
+  try {
+    mkdirSync(join(workspace, 'packages', 'app-a', 'src'), { recursive: true });
+    mkdirSync(join(workspace, 'packages', 'pkg-b'), { recursive: true });
+
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify(
+        {
+          name: 'monorepo-prune-fixture',
+          private: true,
+          type: 'module',
+          workspaces: ['packages/*'],
+        },
+        null,
+        2
+      )
+    );
+    writeFileSync(
+      join(workspace, 'packages', 'app-a', 'package.json'),
+      JSON.stringify({ name: '@org/app-a', version: '0.0.0', private: true }, null, 2)
+    );
+    writeFileSync(
+      join(workspace, 'packages', 'pkg-b', 'package.json'),
+      JSON.stringify({ name: '@org/pkg-b', version: '0.0.0', private: true }, null, 2)
+    );
+
+    // Initial workspace npm install
+    await execFileAsync(process.platform === 'win32' ? 'npm.cmd' : 'npm', [
+      'install',
+      '--no-audit',
+      '--no-fund',
+    ], { cwd: workspace });
+
+    writeFileSync(
+      join(workspace, 'auto-openapi.jsonc'),
+      JSON.stringify(
+        {
+          urls: [`${server.baseUrl}/auth/openapi.json`],
+          alias: '@api',
+          proxyPrefix: '/proxy',
+          projects: ['packages/*'],
+        },
+        null,
+        2
+      )
+    );
+
+    const silentLogger = { info() {}, warn() {}, error() {}, debug() {} };
+    const genRes = await runAutoOpenApi({ cwd: workspace, logger: silentLogger, inject: false });
+
+    assert.ok(existsSync(join(genRes.primaryDir, 'api.js')));
+    assert.ok(existsSync(join(genRes.cacheDir, 'api.js')));
+    assert.equal(genRes.cacheDir, join(workspace, 'node_modules', '.cache', 'auto-openapi', '@api'));
+
+    // Simulate adding a cross-package dependency and running `npm install` (which prunes node_modules/@api)
+    writeFileSync(
+      join(workspace, 'packages', 'app-a', 'package.json'),
+      JSON.stringify(
+        {
+          name: '@org/app-a',
+          version: '0.0.0',
+          private: true,
+          dependencies: { '@org/pkg-b': '*' },
+        },
+        null,
+        2
+      )
+    );
+    await execFileAsync(process.platform === 'win32' ? 'npm.cmd' : 'npm', [
+      'install',
+      '--no-audit',
+      '--no-fund',
+    ], { cwd: workspace });
+
+    // npm pruned node_modules/@api, but .cache/auto-openapi/@api survived!
+    assert.equal(existsSync(join(workspace, 'node_modules', '@api', 'api.js')), false);
+    assert.equal(existsSync(join(genRes.cacheDir, 'api.js')), true);
+
+    // 1. CLI --restore restores offline without needing the HTTP server
+    await server.close();
+    await execFileAsync(process.execPath, [CLI_BIN, '--restore'], {
+      cwd: workspace,
+      env: { ...process.env, AUTO_OPENAPI_NO_AUTO_VSCODE: '1' },
+    });
+    assert.equal(existsSync(join(workspace, 'node_modules', '@api', 'api.js')), true);
+    assert.equal(existsSync(join(workspace, 'node_modules', '@api', 'meta.json')), true);
+
+    // 2. Wipe node_modules/@api again and verify Vite plugin self-heals automatically during viteBuild
+    rmSync(join(workspace, 'node_modules', '@api'), { recursive: true, force: true });
+    assert.equal(existsSync(join(workspace, 'node_modules', '@api', 'api.js')), false);
+
+    writeFileSync(
+      join(workspace, 'packages', 'app-a', 'index.html'),
+      `<!doctype html><html><body><script type="module" src="/src/main.ts"></script></body></html>`
+    );
+    writeFileSync(
+      join(workspace, 'packages', 'app-a', 'src', 'main.ts'),
+      `import { auth } from '@api'; console.log(auth.getLoginUrl());`
+    );
+
+    await viteBuild({
+      root: join(workspace, 'packages', 'app-a'),
+      configFile: false,
+      logLevel: 'silent',
+      plugins: [autoOpenApi({ alias: '@api' })],
+      build: { outDir: join(workspace, 'packages', 'app-a', 'dist') },
+    });
+
+    assert.equal(existsSync(join(workspace, 'node_modules', '@api', 'api.js')), true);
+
+    // 3. CLI --restore on a fresh folder without cache exits cleanly (code 0) for safe postinstall
+    const emptyDir = mkdtempSync(join(tmpdir(), 'auto-openapi-empty-restore-'));
+    try {
+      await execFileAsync(process.execPath, [CLI_BIN, '--restore'], {
+        cwd: emptyDir,
+        env: { ...process.env, AUTO_OPENAPI_NO_AUTO_VSCODE: '1' },
+      });
+    } finally {
+      rmSync(emptyDir, { recursive: true, force: true });
+    }
+  } finally {
+    await server.close().catch(() => {});
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});

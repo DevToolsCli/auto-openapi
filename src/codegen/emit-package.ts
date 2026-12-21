@@ -7,6 +7,7 @@ import type {
   OpenApiDocument,
   OpenApiMeta,
 } from '../types.js';
+import { getCachePackageDir, replaceDirFromStage } from './cache.js';
 import type { GeneratedServiceTsFile } from './orval-runner.js';
 
 export interface EmitPackageOptions {
@@ -22,6 +23,7 @@ export interface EmitPackageOptions {
 
 export interface EmitPackageResult {
   primaryDir: string;
+  cacheDir: string;
   extraDirs: string[];
   meta: OpenApiMeta;
 }
@@ -154,13 +156,16 @@ export async function emitGeneratedPackage(
   const entryTsPath = join(workDir, 'api.ts');
   await writeFile(entryTsPath, buildEntryTsSource(services), 'utf8');
 
-  // Clean and recreate target package directory cleanly
-  await rm(primaryDir, { recursive: true, force: true });
-  await mkdir(primaryDir, { recursive: true });
+  // Compile & write all artifacts into an isolated staging dir inside workDir first.
+  // That way, if compilation or serialization fails, any previous working `node_modules/<alias>`
+  // remains completely untouched.
+  const stageDir = join(workDir, '__stage');
+  await rm(stageDir, { recursive: true, force: true });
+  await mkdir(stageDir, { recursive: true });
 
   const filesToCompile = [entryTsPath, ...serviceFiles.map((f) => f.tsFilePath)];
   logger?.info(`Compilando cliente tipado (.js + .d.ts) en ${primaryDir}...`);
-  compileGeneratedSources(filesToCompile, workDir, primaryDir, logger);
+  compileGeneratedSources(filesToCompile, workDir, stageDir, logger);
 
   const meta: OpenApiMeta = {
     schemaVersion: 1,
@@ -177,14 +182,20 @@ export async function emitGeneratedPackage(
   const pkgJson = buildGeneratedPackageJson(alias);
 
   await Promise.all([
-    writeFile(join(primaryDir, 'package.json'), `${JSON.stringify(pkgJson, null, 2)}\n`, 'utf8'),
+    writeFile(join(stageDir, 'package.json'), `${JSON.stringify(pkgJson, null, 2)}\n`, 'utf8'),
     writeFile(
-      join(primaryDir, 'openapi.json'),
+      join(stageDir, 'openapi.json'),
       `${JSON.stringify(mergedOpenApi, null, 2)}\n`,
       'utf8'
     ),
-    writeFile(join(primaryDir, 'meta.json'), `${JSON.stringify(meta, null, 2)}\n`, 'utf8'),
+    writeFile(join(stageDir, 'meta.json'), `${JSON.stringify(meta, null, 2)}\n`, 'utf8'),
   ]);
+
+  // Persist a resilient backup in `node_modules/.cache/auto-openapi/<alias>` (survives `npm install`)
+  // and atomically promote the staged build into `node_modules/<alias>`.
+  const cacheDir = getCachePackageDir(primaryDir, alias);
+  await replaceDirFromStage(stageDir, cacheDir);
+  await replaceDirFromStage(stageDir, primaryDir);
 
   for (const extraDir of extraDirs) {
     await mirrorPackageToExtraDir(primaryDir, extraDir);
@@ -192,6 +203,7 @@ export async function emitGeneratedPackage(
 
   return {
     primaryDir,
+    cacheDir,
     extraDirs,
     meta,
   };

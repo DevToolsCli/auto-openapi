@@ -77,6 +77,7 @@ Soporta comentarios (`//`, `/* */`) y dos modos para leer tus especificaciones:
 | Opción | Descripción |
 | :--- | :--- |
 | `--init` | Crea un `auto-openapi.jsonc` comentado |
+| `--restore` | Restaura `node_modules/<alias>` desde `node_modules/.cache/auto-openapi/<alias>` sin red (ideal para `postinstall`) |
 | `-c, --config <ruta>` | Usa un archivo de configuración específico |
 | `-a, --alias <alias>` | Cambia el alias generado (default: `@api`) |
 | `--no-inject` | Genera el cliente sin modificar `vite.config.*` |

@@ -1,3 +1,10 @@
+import { dirname, resolve } from 'node:path';
+import {
+  getCachePackageDir,
+  hasValidGeneratedPackageSync,
+  replaceDirFromStageSync,
+  restorePackageFromCacheAtBaseSync,
+} from './codegen/cache.js';
 import { emitGeneratedPackage } from './codegen/emit-package.js';
 import { runOrvalForServices } from './codegen/orval-runner.js';
 import { resolveTargetPackageDirs } from './codegen/resolve-target.js';
@@ -86,8 +93,10 @@ export {
   fetchFromUrls,
   getBundledVersion,
   getBundledVsixPath,
+  getCachePackageDir,
   getVsCodeExtensionStatus,
   getVsCodeStatePath,
+  hasValidGeneratedPackageSync,
   initConfigFile,
   injectAutoOpenApiIntoViteConfigFile,
   injectAutoOpenApiIntoViteConfigSource,
@@ -100,9 +109,93 @@ export {
   parseJsonc,
   readVsCodeState,
   resolveTargetPackageDirs,
+  restorePackageFromCacheAtBaseSync,
   stripJsonc,
   uninstallVsCodeExtension,
 };
+
+export interface RestoreAutoOpenApiOptions {
+  cwd?: string;
+  configPath?: string;
+  alias?: string;
+  logger?: Logger;
+}
+
+export interface RestoreAutoOpenApiResult {
+  status: 'restored' | 'already-present' | 'missing-cache';
+  alias: string;
+  primaryDir: string;
+  cacheDir: string;
+}
+
+/**
+ * Restores `node_modules/<alias>` offline from `node_modules/.cache/auto-openapi/<alias>`
+ * if `npm install` pruned it. Ideal for `postinstall` hooks because it is instant,
+ * requires no network/Orval, and never fails on fresh clones without a cache yet.
+ */
+export function restoreAutoOpenApiFromCache(
+  options: RestoreAutoOpenApiOptions = {}
+): RestoreAutoOpenApiResult {
+  const cwd = resolve(options.cwd ?? process.cwd());
+  let rootDir = cwd;
+  let alias = normalizeAlias(options.alias ?? DEFAULT_ALIAS);
+
+  try {
+    const config = loadConfig({
+      cwd,
+      configPath: options.configPath,
+      aliasOverride: options.alias,
+    });
+    rootDir = config.rootDir;
+    alias = config.alias;
+  } catch {
+    // Allow restore even without an auto-openapi.jsonc in cwd by walking upward
+  }
+
+  const targets = resolveTargetPackageDirs({ rootDir, alias });
+  const primaryDir = targets.primaryDir;
+  const cacheDir = getCachePackageDir(primaryDir, alias);
+
+  if (hasValidGeneratedPackageSync(primaryDir)) {
+    return { status: 'already-present', alias, primaryDir, cacheDir };
+  }
+
+  if (hasValidGeneratedPackageSync(cacheDir)) {
+    replaceDirFromStageSync(cacheDir, primaryDir);
+    if (hasValidGeneratedPackageSync(primaryDir)) {
+      options.logger?.info(`Cliente "${alias}" restaurado desde caché en ${primaryDir}.`);
+      return { status: 'restored', alias, primaryDir, cacheDir };
+    }
+  }
+
+  // Fallback: walk upward from cwd in case invoked from a nested workspace package
+  let current = cwd;
+  for (;;) {
+    const attempt = restorePackageFromCacheAtBaseSync(current, alias);
+    if (attempt.restored) {
+      options.logger?.info(`Cliente "${alias}" restaurado desde caché en ${attempt.pkgDir}.`);
+      return {
+        status: 'restored',
+        alias,
+        primaryDir: attempt.pkgDir,
+        cacheDir: attempt.cacheDir,
+      };
+    }
+    if (hasValidGeneratedPackageSync(attempt.pkgDir)) {
+      return {
+        status: 'already-present',
+        alias,
+        primaryDir: attempt.pkgDir,
+        cacheDir: attempt.cacheDir,
+      };
+    }
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+
+  return { status: 'missing-cache', alias, primaryDir, cacheDir };
+}
 
 export interface RunAutoOpenApiOptions {
   cwd?: string;
@@ -121,6 +214,7 @@ export interface RunAutoOpenApiOptions {
 export interface RunAutoOpenApiResult {
   config: ResolvedConfig;
   primaryDir: string;
+  cacheDir: string;
   extraDirs: string[];
   meta: OpenApiMeta;
   discoveredProjects: DiscoveredViteProject[];
@@ -245,6 +339,7 @@ export async function runAutoOpenApi(
   return {
     config,
     primaryDir: emitResult.primaryDir,
+    cacheDir: emitResult.cacheDir,
     extraDirs: emitResult.extraDirs,
     meta: emitResult.meta,
     discoveredProjects,

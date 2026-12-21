@@ -41,6 +41,7 @@ export interface AutoOpenApiProjectContext {
   alias: string;
   packageDir: string | null;
   generated: boolean;
+  restoredFromCache?: boolean;
   meta: OpenApiMeta | null;
   services: ServiceIndex[];
   servicesByName: Map<string, ServiceIndex>;
@@ -350,9 +351,52 @@ function buildServicesIndex(packageDir: string, meta: OpenApiMeta): {
   return { services, servicesByName, endpoints };
 }
 
+function hasValidGeneratedDir(dir: string): boolean {
+  return (
+    fs.existsSync(path.join(dir, 'api.js')) &&
+    fs.existsSync(path.join(dir, 'meta.json')) &&
+    fs.existsSync(path.join(dir, 'package.json'))
+  );
+}
+
+function tryRestoreFromCacheAtBase(baseDir: string, aliasSegments: string[]): boolean {
+  const cacheDir = path.join(baseDir, 'node_modules', '.cache', 'auto-openapi', ...aliasSegments);
+  if (!hasValidGeneratedDir(cacheDir)) return false;
+
+  const targetDir = path.join(baseDir, 'node_modules', ...aliasSegments);
+  const parentDir = path.dirname(targetDir);
+  const tempDir = path.join(
+    parentDir,
+    `.tmp-auto-openapi-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+  );
+
+  try {
+    fs.mkdirSync(parentDir, { recursive: true });
+    fs.cpSync(cacheDir, tempDir, { recursive: true, force: true });
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    try {
+      fs.renameSync(tempDir, targetDir);
+    } catch {
+      fs.mkdirSync(targetDir, { recursive: true });
+      fs.cpSync(tempDir, targetDir, { recursive: true, force: true });
+    }
+    return hasValidGeneratedDir(targetDir);
+  } catch {
+    return false;
+  } finally {
+    try {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    } catch {
+      /* ignore cleanup */
+    }
+  }
+}
+
 /**
  * Walks upward from `startPath` (file or directory) to locate `auto-openapi.jsonc`/`.json`
  * and `node_modules/<alias>/meta.json` (`schemaVersion: 1`).
+ * If `node_modules/<alias>` was pruned (e.g. by `npm install`), automatically restores it
+ * from `node_modules/.cache/auto-openapi/<alias>` when available.
  */
 export function findAutoOpenApiContext(startPath: string): AutoOpenApiProjectContext | null {
   let startDir = path.resolve(startPath);
@@ -390,15 +434,23 @@ export function findAutoOpenApiContext(startPath: string): AutoOpenApiProjectCon
   }
 
   // Pass 2: walk upward from startDir (and configRootDir) to find node_modules/<alias>/meta.json
+  // If pruned by `npm install`, automatically self-heal from `node_modules/.cache/auto-openapi/<alias>`.
   const aliasSegments = alias.split('/').filter(Boolean);
   let packageDir: string | null = null;
   let meta: OpenApiMeta | null = null;
   let packageBaseDir: string | null = null;
+  let restoredFromCache = false;
 
   current = startDir;
   for (;;) {
     const candidateDir = path.join(current, 'node_modules', ...aliasSegments);
-    const candidateMeta = readMetaJson(candidateDir);
+    let candidateMeta = readMetaJson(candidateDir);
+    if (!candidateMeta && tryRestoreFromCacheAtBase(current, aliasSegments)) {
+      candidateMeta = readMetaJson(candidateDir);
+      if (candidateMeta) {
+        restoredFromCache = true;
+      }
+    }
     if (candidateMeta) {
       packageDir = candidateDir;
       meta = candidateMeta;
@@ -423,6 +475,7 @@ export function findAutoOpenApiContext(startPath: string): AutoOpenApiProjectCon
       alias: meta.alias || alias,
       packageDir,
       generated: true,
+      restoredFromCache,
       meta,
       services,
       servicesByName,
@@ -503,6 +556,7 @@ export class AutoOpenApiContextCache {
     private readonly options: {
       revalidateIntervalMs?: number;
       onContextChange?: () => void;
+      onAutoRestored?: (ctx: AutoOpenApiProjectContext) => void;
       now?: () => number;
     } = {}
   ) {}
@@ -550,6 +604,9 @@ export class AutoOpenApiContextCache {
       const fresh = findAutoOpenApiContext(filePath);
       const changed = hasContextChanged(existing.ctx, fresh);
       this.entries.set(dir, buildCacheEntry(fresh, now));
+      if (fresh?.restoredFromCache) {
+        this.options.onAutoRestored?.(fresh);
+      }
       if (changed) {
         this.options.onContextChange?.();
       }
@@ -558,6 +615,9 @@ export class AutoOpenApiContextCache {
 
     const fresh = findAutoOpenApiContext(filePath);
     this.entries.set(dir, buildCacheEntry(fresh, now));
+    if (fresh?.restoredFromCache) {
+      this.options.onAutoRestored?.(fresh);
+    }
     return fresh;
   }
 

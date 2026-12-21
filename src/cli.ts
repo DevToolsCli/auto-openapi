@@ -8,6 +8,7 @@ import {
   getVsCodeExtensionStatus,
   initConfigFile,
   installVsCodeExtension,
+  restoreAutoOpenApiFromCache,
   runAutoOpenApi,
   uninstallVsCodeExtension,
 } from './index.js';
@@ -21,6 +22,7 @@ interface ParsedArgs {
   installVscode: boolean;
   uninstallVscode: boolean;
   vscodeStatus: boolean;
+  restore: boolean;
   init: boolean;
   verbose: boolean;
   help: boolean;
@@ -34,6 +36,7 @@ function parseCliArgs(argv: string[]): ParsedArgs {
     installVscode: false,
     uninstallVscode: false,
     vscodeStatus: false,
+    restore: false,
     init: false,
     verbose: false,
     help: false,
@@ -48,6 +51,8 @@ function parseCliArgs(argv: string[]): ParsedArgs {
       result.version = true;
     } else if (arg === '--init') {
       result.init = true;
+    } else if (arg === '--restore') {
+      result.restore = true;
     } else if (arg === '--no-inject') {
       result.inject = false;
     } else if (arg === '--no-auto-vscode') {
@@ -114,6 +119,7 @@ Opciones:
       --uninstall-vscode  Desinstala la extensión VS Code y desactiva la auto-instalación
       --vscode-status     Muestra el estado de la extensión VS Code empaquetada
       --editor <cmd>      Editor objetivo para los comandos VS Code (code, cursor, windsurf, agy, codium)
+      --restore           Restaura node_modules/<alias> desde la caché local (sin red; ideal para postinstall)
       --init              Crea un archivo auto-openapi.jsonc con comentarios guía
       --verbose           Muestra logs detallados
   -v, --version           Muestra la versión
@@ -160,6 +166,23 @@ async function main(): Promise<void> {
       return;
     }
     logger.info(res.message);
+    return;
+  }
+
+  if (args.restore) {
+    const res = restoreAutoOpenApiFromCache({
+      cwd: process.cwd(),
+      configPath: args.configPath,
+      alias: args.alias,
+      logger,
+    });
+    if (res.status === 'already-present') {
+      logger.debug(`Cliente "${res.alias}" ya presente en ${res.primaryDir}.`);
+    } else if (res.status === 'missing-cache') {
+      logger.debug(
+        `Sin caché previa para "${res.alias}" en ${res.cacheDir}. Ejecuta "auto-openapi" para generarlo.`
+      );
+    }
     return;
   }
 

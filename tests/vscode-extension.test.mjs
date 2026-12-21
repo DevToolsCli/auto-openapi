@@ -206,6 +206,58 @@ test('AutoOpenApiContextCache automatically picks up newly generated, updated, a
   }
 });
 
+test('AutoOpenApiContextCache automatically self-heals node_modules/@api from .cache backup when pruned', () => {
+  const root = mkdtempSync(join(tmpdir(), 'auto-openapi-selfheal-'));
+  try {
+    mkdirSync(join(root, 'packages', 'page-login', 'src'), { recursive: true });
+    mkdirSync(join(root, 'node_modules', '.cache', 'auto-openapi', '@api', 'services'), {
+      recursive: true,
+    });
+    writeFileSync(join(root, 'auto-openapi.jsonc'), '{ "alias": "@api", "proxyPrefix": "/proxy" }');
+    const targetFile = join(root, 'packages', 'page-login', 'src', 'app.ts');
+    writeFileSync(targetFile, 'export const ok = true;\n');
+
+    const cacheDir = join(root, 'node_modules', '.cache', 'auto-openapi', '@api');
+    writeFileSync(join(cacheDir, 'package.json'), JSON.stringify({ name: '@api', type: 'module' }));
+    writeFileSync(join(cacheDir, 'api.js'), 'export default {};\n');
+    writeFileSync(
+      join(cacheDir, 'meta.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        alias: '@api',
+        proxyPrefix: '/proxy',
+        generatedAt: '2026-12-20T00:00:00.000Z',
+        apis: [{ name: 'auth', repo: 'api-auth', prefix: '/proxy/auth' }],
+      })
+    );
+    writeFileSync(
+      join(cacheDir, 'openapi.json'),
+      JSON.stringify({ openapi: '3.0.3', info: { title: 'Test', version: '1.0.0' }, paths: {} })
+    );
+
+    // Simulate node_modules/@api emptied by `npm install`
+    mkdirSync(join(root, 'node_modules', '@api'), { recursive: true });
+    assert.equal(existsSync(join(root, 'node_modules', '@api', 'api.js')), false);
+
+    let restoredCalls = 0;
+    const cache = new discovery.AutoOpenApiContextCache({
+      onAutoRestored: () => {
+        restoredCalls++;
+      },
+    });
+
+    const ctx = cache.getForPath(targetFile);
+    assert.ok(ctx);
+    assert.equal(ctx.generated, true);
+    assert.equal(ctx.restoredFromCache, true);
+    assert.equal(restoredCalls, 1);
+    assert.equal(existsSync(join(root, 'node_modules', '@api', 'api.js')), true);
+    assert.equal(existsSync(join(root, 'node_modules', '@api', 'meta.json')), true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('VS Code import context detection & auto-import edits insert and merge cleanly', () => {
   // Import specifier detection
   const specCtx = importEdits.detectImportSpecifierContext('import api from "@');

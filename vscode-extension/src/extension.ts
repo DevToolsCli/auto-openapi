@@ -27,10 +27,14 @@ const SUPPORTED_LANGUAGES: vscode.DocumentSelector = [
 class ProjectContextCache {
   private readonly inner: AutoOpenApiContextCache;
 
-  constructor(onContextChange?: () => void) {
+  constructor(
+    onContextChange?: () => void,
+    onAutoRestored?: (ctx: AutoOpenApiProjectContext) => void
+  ) {
     this.inner = new AutoOpenApiContextCache({
       revalidateIntervalMs: 300,
       onContextChange,
+      onAutoRestored,
     });
   }
 
@@ -358,7 +362,27 @@ function runAutoOpenApiRegenerate(rootDir: string): Promise<{ ok: boolean; outpu
 
 export function activate(context: vscode.ExtensionContext): void {
   let updateStatusBar = () => {};
-  const cache = new ProjectContextCache(() => updateStatusBar());
+  let lastAutoRestoreRestartAt = 0;
+
+  const handleAutoRestored = (ctx: AutoOpenApiProjectContext) => {
+    vscode.window.setStatusBarMessage(
+      `$(history) auto-openapi: ${ctx.alias} restaurado automáticamente desde caché`,
+      4000
+    );
+    const now = Date.now();
+    if (now - lastAutoRestoreRestartAt < 2500) return;
+    lastAutoRestoreRestartAt = now;
+    const restartTs = vscode.workspace
+      .getConfiguration('autoOpenApi')
+      .get<boolean>('restartTsServerOnRegenerate', true);
+    if (restartTs) {
+      void Promise.resolve(vscode.commands.executeCommand('typescript.restartTsServer')).catch(
+        () => {}
+      );
+    }
+  };
+
+  const cache = new ProjectContextCache(() => updateStatusBar(), handleAutoRestored);
 
   const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 45);
   statusBarItem.command = 'autoOpenApi.showMenu';

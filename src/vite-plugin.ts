@@ -1,6 +1,10 @@
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { Plugin, ResolvedConfig as ViteResolvedConfig } from 'vite';
+import {
+  getAliasSegments,
+  restorePackageFromCacheAtBaseSync,
+} from './codegen/cache.js';
 import { DEFAULT_ALIAS, normalizeAlias } from './config/load-config.js';
 
 export interface AutoOpenApiVitePluginOptions {
@@ -20,7 +24,7 @@ function escapeRegExp(str: string): string {
 }
 
 export function findGeneratedPackageDir(startDir: string, alias: string): string | null {
-  const aliasSegments = alias.split('/');
+  const aliasSegments = getAliasSegments(alias);
   const candidates = [resolve(startDir), resolve(process.cwd())];
   const visited = new Set<string>();
 
@@ -31,6 +35,10 @@ export function findGeneratedPackageDir(startDir: string, alias: string): string
       const pkgDir = join(current, 'node_modules', ...aliasSegments);
       if (existsSync(join(pkgDir, 'api.js'))) {
         return pkgDir;
+      }
+      const restored = restorePackageFromCacheAtBaseSync(current, alias);
+      if (restored.restored) {
+        return restored.pkgDir;
       }
       const parent = dirname(current);
       if (parent === current) break;
