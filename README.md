@@ -115,6 +115,40 @@ La CLI inyecta automáticamente el plugin `autoOpenApi({ alias })` de `@dev_tool
 - **QuickFix (`Ctrl+.`):** importa rápidamente `api` o servicios faltantes.
 - **Explorador de endpoints + barra de estado:** busca endpoints por ruta/método e inserta la llamada tipada con auto-import, o regenera `@api` en 1 clic reiniciando `tsserver`.
 
+### Instalar la extensión vía consola (sin npm)
+
+Si prefieres instalar la extensión sin depender de `npm`/`npx`:
+
+- **Linux / macOS:**
+
+```bash
+curl -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.sh | bash
+```
+
+  También puedes elegir editor (`--editor cursor|windsurf|agy|codium`) o desinstalarla (`--uninstall`):
+
+```bash
+curl -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.sh | bash -s -- --editor cursor
+```
+
+- **Windows (PowerShell — sin npm ni `| iex`):**
+
+```powershell
+curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/auto-openapi-vscode.vsix -o "$env:TEMP\auto-openapi-vscode.vsix"; code --install-extension "$env:TEMP\auto-openapi-vscode.vsix" --force
+```
+
+  O con autodetección de editor (`code`, `cursor`, `windsurf`, `agy`, `codium`):
+
+```powershell
+curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.ps1 -o "$env:TEMP\install-vscode.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-vscode.ps1"
+```
+
+  También funciona en **CMD** usando `%TEMP%` y `&&`:
+
+```cmd
+curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/auto-openapi-vscode.vsix -o "%TEMP%\auto-openapi-vscode.vsix" && code --install-extension "%TEMP%\auto-openapi-vscode.vsix" --force
+```
+
 ## Licencia
 
 MIT © DevToolsCli

@@ -360,7 +360,9 @@ const listado = await api.usuarios.listUsers();</code></pre>
         <div class="stack-md">
           <div class="surface-card" data-pivot-group>
             <div class="pivot-tabs" role="tablist" aria-label="Métodos de instalación de la extensión">
-              <button class="pivot-tab active" type="button" role="tab" aria-selected="true" data-tab="ext-cli">Vía CLI (Recomendado)</button>
+              <button class="pivot-tab active" type="button" role="tab" aria-selected="true" data-tab="ext-cli">Vía CLI (npm)</button>
+              <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="ext-unix">Linux / macOS (sin npm)</button>
+              <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="ext-win">Windows (PowerShell / CMD)</button>
               <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="ext-vsix">Descarga .vsix</button>
               <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="ext-editors">Otros editores</button>
             </div>
@@ -396,6 +398,79 @@ npx auto-openapi --uninstall-vscode</code></pre>
               </div>
             </div>
 
+            <div class="tab-panel" data-panel="ext-unix" role="tabpanel">
+              <div class="install-step">
+                <div class="step-label">
+                  <span>1. Instalación rápida en 1 línea (detecta <code>code</code>, <code>cursor</code>, <code>windsurf</code>, <code>agy</code> o <code>codium</code>)</span>
+                  <span class="badge badge--success">Sin npm</span>
+                </div>
+                <div class="code-box">
+                  <pre><code id="cmd-ext-unix">curl -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.sh | bash</code></pre>
+                  <button class="copy-btn" type="button" data-copy="cmd-ext-unix">Copiar</button>
+                </div>
+              </div>
+
+              <div class="install-step">
+                <div class="step-label">
+                  <span>2. Alternativa directa sin script</span>
+                  <a href="./install-vscode.sh">Ver install-vscode.sh →</a>
+                </div>
+                <div class="code-box">
+                  <pre><code id="cmd-ext-unix-direct">curl -fsSL https://devtoolscli.github.io/auto-openapi/auto-openapi-vscode.vsix -o /tmp/auto-openapi-vscode.vsix &amp;&amp; code --install-extension /tmp/auto-openapi-vscode.vsix --force</code></pre>
+                  <button class="copy-btn" type="button" data-copy="cmd-ext-unix-direct">Copiar</button>
+                </div>
+              </div>
+
+              <div class="message-bar" style="margin-top: 1.1rem;">
+                <span class="message-bar__icon" aria-hidden="true">i</span>
+                <div>
+                  <strong>Opciones del instalador:</strong> pasa <code>--editor &lt;cmd&gt;</code> para elegir editor (ej. <code>bash -s -- --editor cursor</code>) o <code>--uninstall</code> para desinstalarla. Descarga automáticamente desde GitHub Releases con respaldo en GitHub Pages.
+                </div>
+              </div>
+            </div>
+
+            <div class="tab-panel" data-panel="ext-win" role="tabpanel">
+              <div class="install-step">
+                <div class="step-label">
+                  <span>1. Instalación directa en PowerShell (sin npm ni <code>| iex</code>)</span>
+                  <span class="badge badge--success">Recomendado</span>
+                </div>
+                <div class="code-box">
+                  <pre><code id="cmd-ext-win-direct">curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/auto-openapi-vscode.vsix -o "$env:TEMP\auto-openapi-vscode.vsix"; code --install-extension "$env:TEMP\auto-openapi-vscode.vsix" --force</code></pre>
+                  <button class="copy-btn" type="button" data-copy="cmd-ext-win-direct">Copiar</button>
+                </div>
+              </div>
+
+              <div class="install-step">
+                <div class="step-label">
+                  <span>2. Instalador automático con detección de editor (PowerShell)</span>
+                  <a href="./install-vscode.ps1">Ver install-vscode.ps1 →</a>
+                </div>
+                <div class="code-box">
+                  <pre><code id="cmd-ext-win">curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.ps1 -o "$env:TEMP\install-vscode.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-vscode.ps1"</code></pre>
+                  <button class="copy-btn" type="button" data-copy="cmd-ext-win">Copiar</button>
+                </div>
+              </div>
+
+              <div class="install-step">
+                <div class="step-label">
+                  <span>3. Desde CMD (Símbolo del sistema)</span>
+                  <span class="badge badge--info">Sin npm</span>
+                </div>
+                <div class="code-box">
+                  <pre><code id="cmd-ext-win-cmd">curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/auto-openapi-vscode.vsix -o "%TEMP%\auto-openapi-vscode.vsix" &amp;&amp; code --install-extension "%TEMP%\auto-openapi-vscode.vsix" --force</code></pre>
+                  <button class="copy-btn" type="button" data-copy="cmd-ext-win-cmd">Copiar</button>
+                </div>
+              </div>
+
+              <div class="message-bar" style="margin-top: 1.1rem;">
+                <span class="message-bar__icon" aria-hidden="true">i</span>
+                <div>
+                  <strong>Sin <code>irm ... | iex</code>:</strong> evita bloqueos o recortes de portapapeles en Windows. Con <code>install-vscode.ps1</code> puedes elegir otro editor añadiendo <code>-Editor cursor</code> (o <code>windsurf</code>, <code>agy</code>, <code>codium</code>) o desinstalar con <code>-Uninstall</code>.
+                </div>
+              </div>
+            </div>
+
             <div class="tab-panel" data-panel="ext-vsix" role="tabpanel">
               <div class="install-step">
                 <div class="step-label">
@@ -407,9 +482,9 @@ npx auto-openapi --uninstall-vscode</code></pre>
                     <strong>Descargar auto-openapi-vscode.vsix</strong>
                     <span>Paquete listo para instalar manualmente o sin conexión.</span>
                   </a>
-                  <a class="manual-card" href="https://github.com/DevToolsCli/auto-openapi/tree/main/vscode-extension" target="_blank" rel="noopener">
-                    <strong>Ver código fuente de la extensión</strong>
-                    <span>Explora la implementación, comandos y ajustes en GitHub.</span>
+                  <a class="manual-card" href="https://github.com/DevToolsCli/auto-openapi/releases/latest" target="_blank" rel="noopener">
+                    <strong>Último GitHub Release</strong>
+                    <span>Historial de versiones y paquete <code>.vsix</code> publicado en GitHub.</span>
                   </a>
                 </div>
               </div>
@@ -419,7 +494,7 @@ npx auto-openapi --uninstall-vscode</code></pre>
                   <span>2. Instala el archivo <code>.vsix</code> desde tu terminal</span>
                 </div>
                 <div class="code-box">
-                  <pre><code id="cmd-ext-vsix">code --install-extension auto-openapi-vscode.vsix</code></pre>
+                  <pre><code id="cmd-ext-vsix">code --install-extension auto-openapi-vscode.vsix --force</code></pre>
                   <button class="copy-btn" type="button" data-copy="cmd-ext-vsix">Copiar</button>
                 </div>
               </div>
@@ -435,7 +510,21 @@ npx auto-openapi --uninstall-vscode</code></pre>
             <div class="tab-panel" data-panel="ext-editors" role="tabpanel">
               <div class="install-step">
                 <div class="step-label">
-                  <span>Elegir editor con <code>--editor</code> desde la CLI</span>
+                  <span>Sin npm — elegir editor desde consola (Linux / macOS)</span>
+                  <span class="badge badge--success">Sin npm</span>
+                </div>
+                <div class="code-box">
+                  <pre><code id="cmd-ext-editors-unix">curl -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.sh | bash -s -- --editor cursor
+curl -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.sh | bash -s -- --editor windsurf
+curl -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.sh | bash -s -- --editor agy
+curl -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.sh | bash -s -- --editor codium</code></pre>
+                  <button class="copy-btn" type="button" data-copy="cmd-ext-editors-unix">Copiar</button>
+                </div>
+              </div>
+
+              <div class="install-step">
+                <div class="step-label">
+                  <span>Vía CLI (npm) — elegir editor con <code>--editor</code></span>
                   <span class="badge badge--info">code · cursor · windsurf · agy · codium</span>
                 </div>
                 <div class="code-box">
@@ -449,13 +538,13 @@ npx auto-openapi --install-vscode --editor codium</code></pre>
 
               <div class="install-step">
                 <div class="step-label">
-                  <span>O instalar el <code>.vsix</code> directamente con el comando de tu editor</span>
+                  <span>O instalar un <code>.vsix</code> descargado directamente con el comando de tu editor</span>
                 </div>
                 <div class="code-box">
-                  <pre><code id="cmd-ext-editors-vsix">cursor --install-extension auto-openapi-vscode.vsix
-windsurf --install-extension auto-openapi-vscode.vsix
-agy --install-extension auto-openapi-vscode.vsix
-codium --install-extension auto-openapi-vscode.vsix</code></pre>
+                  <pre><code id="cmd-ext-editors-vsix">cursor --install-extension auto-openapi-vscode.vsix --force
+windsurf --install-extension auto-openapi-vscode.vsix --force
+agy --install-extension auto-openapi-vscode.vsix --force
+codium --install-extension auto-openapi-vscode.vsix --force</code></pre>
                   <button class="copy-btn" type="button" data-copy="cmd-ext-editors-vsix">Copiar</button>
                 </div>
               </div>
