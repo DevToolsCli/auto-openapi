@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "category": "tools-with-extensions",
+  "categoryLabel": "Herramientas con extensión",
+  "categoryDescription": "Utilidades CLI para terminal y proyecto que además incluyen extensión acompañante para VS Code.",
+  "categoryOrder": 2,
+  "types": ["cli", "vite-plugin", "vscode-extension"]
+}
