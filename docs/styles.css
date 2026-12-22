@@ -1496,3 +1496,115 @@ main {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+ * VS Code Profile Command Builder (Fluent 2)
+ * ========================================================================== */
+
+.profile-builder__head {
+  padding: 1.35rem 1.5rem 1.15rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.profile-builder__eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+
+.profile-builder__head h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.profile-builder__head p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  max-width: 78ch;
+}
+
+.profile-builder__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.15rem 1.5rem;
+  background-color: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 220px;
+}
+
+.field--grow {
+  flex: 1 1 320px;
+}
+
+.field__label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.field__input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 36px;
+  padding: 0 0.4rem 0 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  border-bottom-color: var(--border-strong);
+  background-color: var(--bg-surface);
+  transition: border-color 0.14s ease;
+}
+
+.field__input-wrap:focus-within {
+  border-color: var(--border-default);
+  border-bottom: 2px solid var(--brand);
+}
+
+.text-input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+}
+
+.text-input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.field__hint {
+  font-size: 0.78rem;
+  color: var(--text-tertiary);
+}
+
+.profile-builder__controls .select {
+  height: 36px;
+}
+
+@media (max-width: 720px) {
+  .profile-builder__head,
+  .profile-builder__controls {
+    padding-inline: 1rem;
+  }
+
+  .field {
+    width: 100%;
+    min-width: 0;
+  }
+}

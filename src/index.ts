@@ -35,16 +35,21 @@ import {
   ensureVsCodeExtensionInstalled,
   getBundledVersion,
   getBundledVsixPath,
+  getEditorStoragePath,
   getVsCodeExtensionStatus,
   getVsCodeStatePath,
   installVsCodeExtension,
+  listEditorProfiles,
   readVsCodeState,
+  selectAndInstallVsCodeExtension,
   uninstallVsCodeExtension,
   type EditorCommandResult,
   type EnsureVsCodeResult,
   type RunEditorFn,
+  type SelectProfileInstallResult,
   type VsCodeAutoState,
   type VsCodeExtensionStatus,
+  type VsCodeProfileInfo,
 } from './vscode/install-vscode.js';
 import type {
   AutoOpenApiConfig,
@@ -74,10 +79,12 @@ export type {
   OpenApiMetaApi,
   ResolvedConfig,
   RunEditorFn,
+  SelectProfileInstallResult,
   UrlSourceEntry,
   UrlSourceObject,
   VsCodeAutoState,
   VsCodeExtensionStatus,
+  VsCodeProfileInfo,
 };
 
 export {
@@ -94,6 +101,7 @@ export {
   getBundledVersion,
   getBundledVsixPath,
   getCachePackageDir,
+  getEditorStoragePath,
   getVsCodeExtensionStatus,
   getVsCodeStatePath,
   hasValidGeneratedPackageSync,
@@ -101,6 +109,7 @@ export {
   injectAutoOpenApiIntoViteConfigFile,
   injectAutoOpenApiIntoViteConfigSource,
   installVsCodeExtension,
+  listEditorProfiles,
   loadConfig,
   mergeOpenApiSpecs,
   normalizeAlias,
@@ -110,6 +119,7 @@ export {
   readVsCodeState,
   resolveTargetPackageDirs,
   restorePackageFromCacheAtBaseSync,
+  selectAndInstallVsCodeExtension,
   stripJsonc,
   uninstallVsCodeExtension,
 };

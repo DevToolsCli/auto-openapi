@@ -81,7 +81,7 @@
           </p>
           <div class="hero__cta">
             <a href="#instalacion" class="btn btn--primary btn--lg">Instalar ahora</a>
-            <a href="#extension" class="btn btn--secondary btn--lg">Extensión VS Code</a>
+            <a href="#extension" class="btn btn--secondary btn--lg">Instalar solo extensión</a>
             <a href="#configuracion" class="btn btn--subtle btn--lg">Ver configuración</a>
           </div>
         </div>
@@ -111,15 +111,16 @@
       <div class="container">
         <div class="section__head">
           <h2>Instalación rápida</h2>
-          <p>Instálalo como dependencia de desarrollo, inicializa la configuración comentada y genera tu cliente tipado.</p>
+          <p>Instálalo como dependencia de desarrollo o instala únicamente la extensión de VS Code sin npm.</p>
         </div>
 
         <div class="surface-card" data-pivot-group>
-          <div class="pivot-tabs" role="tablist" aria-label="Gestores de paquetes">
+          <div class="pivot-tabs" role="tablist" aria-label="Gestores de paquetes e instalación solo extensión">
             <button class="pivot-tab active" type="button" role="tab" aria-selected="true" data-tab="npm">npm</button>
             <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="pnpm">pnpm</button>
             <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="yarn">yarn</button>
             <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="bun">bun</button>
+            <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="solo-extension">Solo extensión</button>
           </div>
 
           <div class="tab-panel active" data-panel="npm" role="tabpanel">
@@ -212,6 +213,44 @@ yarn auto-openapi</code></pre>
                 <pre><code id="cmd-bun-run">bunx auto-openapi --init
 bunx auto-openapi</code></pre>
                 <button class="copy-btn" type="button" data-copy="cmd-bun-run">Copiar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-panel" data-panel="solo-extension" role="tabpanel">
+            <div class="install-step">
+              <div class="step-label">
+                <span>Linux / macOS — instala solo la extensión y pregunta en qué perfil</span>
+                <span class="badge badge--success">Sin npm · Pregunta el perfil</span>
+              </div>
+              <div class="code-box">
+                <pre><code id="cmd-only-ext-unix">curl -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.sh | bash</code></pre>
+                <button class="copy-btn" type="button" data-copy="cmd-only-ext-unix">Copiar</button>
+              </div>
+            </div>
+            <div class="install-step">
+              <div class="step-label">
+                <span>Windows (PowerShell) — instala solo la extensión y pregunta en qué perfil</span>
+                <span class="badge badge--success">Sin npm ni <code>| iex</code></span>
+              </div>
+              <div class="code-box">
+                <pre><code id="cmd-only-ext-win">curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.ps1 -o "$env:TEMP\install-vscode.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-vscode.ps1"</code></pre>
+                <button class="copy-btn" type="button" data-copy="cmd-only-ext-win">Copiar</button>
+              </div>
+            </div>
+            <div class="install-step">
+              <div class="step-label">
+                <span>Windows (CMD) — instala solo la extensión y pregunta en qué perfil</span>
+              </div>
+              <div class="code-box">
+                <pre><code id="cmd-only-ext-cmd">curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.ps1 -o "%TEMP%\install-vscode.ps1" &amp;&amp; powershell -NoProfile -ExecutionPolicy Bypass -File "%TEMP%\install-vscode.ps1"</code></pre>
+                <button class="copy-btn" type="button" data-copy="cmd-only-ext-cmd">Copiar</button>
+              </div>
+            </div>
+            <div class="message-bar" style="margin-top: 1.1rem;">
+              <span class="message-bar__icon" aria-hidden="true">i</span>
+              <div>
+                <strong>Solo la extensión, sin instalar el paquete npm:</strong> el instalador detecta tu editor (<code>code</code>, <code>cursor</code>, <code>windsurf</code>, <code>agy</code> o <code>codium</code>) y tus perfiles de VS Code para preguntarte en cuál instalarla. <a href="#extension">Ver descarga <code>.vsix</code>, otros editores y opciones avanzadas ↓</a>
               </div>
             </div>
           </div>
@@ -360,24 +399,66 @@ const listado = await api.usuarios.listUsers();</code></pre>
         <div class="stack-md">
           <div class="surface-card" data-pivot-group>
             <div class="pivot-tabs" role="tablist" aria-label="Métodos de instalación de la extensión">
-              <button class="pivot-tab active" type="button" role="tab" aria-selected="true" data-tab="ext-cli">Vía CLI (npm)</button>
-              <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="ext-unix">Linux / macOS (sin npm)</button>
-              <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="ext-win">Windows (PowerShell / CMD)</button>
+              <button class="pivot-tab active" type="button" role="tab" aria-selected="true" data-tab="ext-only">Solo extensión (sin npm)</button>
+              <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="ext-cli">Vía CLI (npm)</button>
               <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="ext-vsix">Descarga .vsix</button>
               <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="ext-editors">Otros editores</button>
             </div>
 
-            <div class="tab-panel active" data-panel="ext-cli" role="tabpanel">
+            <div class="tab-panel active" data-panel="ext-only" role="tabpanel">
               <div class="install-step">
                 <div class="step-label">
-                  <span>1. Instalar o actualizar la extensión empaquetada desde la CLI</span>
-                  <span class="badge badge--success">Incluida en el paquete</span>
+                  <span>1. Linux / macOS — detecta editor y pregunta en qué perfil instalarla</span>
+                  <span class="badge badge--success">Sin npm · Pregunta el perfil</span>
                 </div>
                 <div class="code-box">
-                  <pre><code id="cmd-ext-install">npx auto-openapi --install-vscode</code></pre>
-                  <button class="copy-btn" type="button" data-copy="cmd-ext-install">Copiar</button>
+                  <pre><code id="cmd-ext-unix">curl -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.sh | bash</code></pre>
+                  <button class="copy-btn" type="button" data-copy="cmd-ext-unix">Copiar</button>
                 </div>
               </div>
+
+              <div class="install-step">
+                <div class="step-label">
+                  <span>2. Windows (PowerShell) — detecta editor y pregunta en qué perfil instalarla</span>
+                  <a href="./install-vscode.ps1">Ver install-vscode.ps1 →</a>
+                </div>
+                <div class="code-box">
+                  <pre><code id="cmd-ext-win">curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.ps1 -o "$env:TEMP\install-vscode.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-vscode.ps1"</code></pre>
+                  <button class="copy-btn" type="button" data-copy="cmd-ext-win">Copiar</button>
+                </div>
+              </div>
+
+              <div class="install-step">
+                <div class="step-label">
+                  <span>3. Windows (CMD) — mismo instalador interactivo sin <code>| iex</code></span>
+                  <a href="./install-vscode.sh">Ver install-vscode.sh →</a>
+                </div>
+                <div class="code-box">
+                  <pre><code id="cmd-ext-win-cmd">curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.ps1 -o "%TEMP%\install-vscode.ps1" &amp;&amp; powershell -NoProfile -ExecutionPolicy Bypass -File "%TEMP%\install-vscode.ps1"</code></pre>
+                  <button class="copy-btn" type="button" data-copy="cmd-ext-win-cmd">Copiar</button>
+                </div>
+              </div>
+
+              <div class="message-bar" style="margin-top: 1.1rem;">
+                <span class="message-bar__icon" aria-hidden="true">i</span>
+                <div>
+                  <strong>Selector de perfiles integrado:</strong> al ejecutar el instalador detecta automáticamente tu editor (<code>code</code>, <code>cursor</code>, <code>windsurf</code>, <code>agy</code> o <code>codium</code>) y tus perfiles de VS Code, y te pregunta si instalarla en <em>Default</em>, un perfil específico, todos o escribir uno manualmente. Para modo no interactivo pasa <code>--profile</code> / <code>-Profile</code>, <code>--all-profiles</code> / <code>-AllProfiles</code> o <code>--default-profile</code> / <code>-DefaultProfile</code>. <a href="#extension-perfil">¿Prefieres copiar el comando directo con perfil? ↓</a>
+                </div>
+              </div>
+            </div>
+
+            <div class="tab-panel" data-panel="ext-cli" role="tabpanel">
+                <div class="install-step">
+                  <div class="step-label">
+                    <span>1. Instalar o elegir interactivamente el perfil desde la CLI</span>
+                    <span class="badge badge--success">Incluida en el paquete</span>
+                  </div>
+                  <div class="code-box">
+                    <pre><code id="cmd-ext-install">npx auto-openapi --install-vscode
+npx auto-openapi --select-profile</code></pre>
+                    <button class="copy-btn" type="button" data-copy="cmd-ext-install">Copiar</button>
+                  </div>
+                </div>
 
               <div class="install-step">
                 <div class="step-label">
@@ -393,80 +474,7 @@ npx auto-openapi --uninstall-vscode</code></pre>
               <div class="message-bar" style="margin-top: 1.1rem;">
                 <span class="message-bar__icon" aria-hidden="true">i</span>
                 <div>
-                  <strong>Auto-instalación en la primera ejecución:</strong> al ejecutar <code>npx auto-openapi</code> se instala automáticamente si detecta un editor compatible. Se omite en entornos <code>CI</code>, con <code>--no-auto-vscode</code> o definiendo <code>AUTO_OPENAPI_NO_AUTO_VSCODE=1</code>.
-                </div>
-              </div>
-            </div>
-
-            <div class="tab-panel" data-panel="ext-unix" role="tabpanel">
-              <div class="install-step">
-                <div class="step-label">
-                  <span>1. Instalación rápida en 1 línea (detecta <code>code</code>, <code>cursor</code>, <code>windsurf</code>, <code>agy</code> o <code>codium</code>)</span>
-                  <span class="badge badge--success">Sin npm</span>
-                </div>
-                <div class="code-box">
-                  <pre><code id="cmd-ext-unix">curl -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.sh | bash</code></pre>
-                  <button class="copy-btn" type="button" data-copy="cmd-ext-unix">Copiar</button>
-                </div>
-              </div>
-
-              <div class="install-step">
-                <div class="step-label">
-                  <span>2. Alternativa directa sin script</span>
-                  <a href="./install-vscode.sh">Ver install-vscode.sh →</a>
-                </div>
-                <div class="code-box">
-                  <pre><code id="cmd-ext-unix-direct">curl -fsSL https://devtoolscli.github.io/auto-openapi/auto-openapi-vscode.vsix -o /tmp/auto-openapi-vscode.vsix &amp;&amp; code --install-extension /tmp/auto-openapi-vscode.vsix --force</code></pre>
-                  <button class="copy-btn" type="button" data-copy="cmd-ext-unix-direct">Copiar</button>
-                </div>
-              </div>
-
-              <div class="message-bar" style="margin-top: 1.1rem;">
-                <span class="message-bar__icon" aria-hidden="true">i</span>
-                <div>
-                  <strong>Opciones del instalador:</strong> pasa <code>--editor &lt;cmd&gt;</code> para elegir editor (ej. <code>bash -s -- --editor cursor</code>) o <code>--uninstall</code> para desinstalarla. Descarga automáticamente desde GitHub Releases con respaldo en GitHub Pages.
-                </div>
-              </div>
-            </div>
-
-            <div class="tab-panel" data-panel="ext-win" role="tabpanel">
-              <div class="install-step">
-                <div class="step-label">
-                  <span>1. Instalación directa en PowerShell (sin npm ni <code>| iex</code>)</span>
-                  <span class="badge badge--success">Recomendado</span>
-                </div>
-                <div class="code-box">
-                  <pre><code id="cmd-ext-win-direct">curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/auto-openapi-vscode.vsix -o "$env:TEMP\auto-openapi-vscode.vsix"; code --install-extension "$env:TEMP\auto-openapi-vscode.vsix" --force</code></pre>
-                  <button class="copy-btn" type="button" data-copy="cmd-ext-win-direct">Copiar</button>
-                </div>
-              </div>
-
-              <div class="install-step">
-                <div class="step-label">
-                  <span>2. Instalador automático con detección de editor (PowerShell)</span>
-                  <a href="./install-vscode.ps1">Ver install-vscode.ps1 →</a>
-                </div>
-                <div class="code-box">
-                  <pre><code id="cmd-ext-win">curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.ps1 -o "$env:TEMP\install-vscode.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-vscode.ps1"</code></pre>
-                  <button class="copy-btn" type="button" data-copy="cmd-ext-win">Copiar</button>
-                </div>
-              </div>
-
-              <div class="install-step">
-                <div class="step-label">
-                  <span>3. Desde CMD (Símbolo del sistema)</span>
-                  <span class="badge badge--info">Sin npm</span>
-                </div>
-                <div class="code-box">
-                  <pre><code id="cmd-ext-win-cmd">curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/auto-openapi-vscode.vsix -o "%TEMP%\auto-openapi-vscode.vsix" &amp;&amp; code --install-extension "%TEMP%\auto-openapi-vscode.vsix" --force</code></pre>
-                  <button class="copy-btn" type="button" data-copy="cmd-ext-win-cmd">Copiar</button>
-                </div>
-              </div>
-
-              <div class="message-bar" style="margin-top: 1.1rem;">
-                <span class="message-bar__icon" aria-hidden="true">i</span>
-                <div>
-                  <strong>Sin <code>irm ... | iex</code>:</strong> evita bloqueos o recortes de portapapeles en Windows. Con <code>install-vscode.ps1</code> puedes elegir otro editor añadiendo <code>-Editor cursor</code> (o <code>windsurf</code>, <code>agy</code>, <code>codium</code>) o desinstalar con <code>-Uninstall</code>.
+                  <strong>Auto-instalación en la primera ejecución:</strong> al ejecutar <code>npx auto-openapi</code> se instala automáticamente si detecta un editor compatible. Se omite en entornos <code>CI</code>, con <code>--no-auto-vscode</code> o definiendo <code>AUTO_OPENAPI_NO_AUTO_VSCODE=1</code>. ¿Usas perfiles? <a href="#extension-perfil">Arma el comando con <code>--profile</code> ↓</a>
                 </div>
               </div>
             </div>
@@ -546,6 +554,182 @@ windsurf --install-extension auto-openapi-vscode.vsix --force
 agy --install-extension auto-openapi-vscode.vsix --force
 codium --install-extension auto-openapi-vscode.vsix --force</code></pre>
                   <button class="copy-btn" type="button" data-copy="cmd-ext-editors-vsix">Copiar</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="extension-perfil" class="surface-card profile-builder">
+            <div class="profile-builder__head">
+              <div class="profile-builder__eyebrow">
+                <span class="badge badge--warn">Perfiles de VS Code</span>
+                <span class="badge badge--info" id="profile-status-badge">Ejemplo: mi-perfil</span>
+              </div>
+              <h3>¿Usas un perfil en VS Code? Arma tu comando con <code>--profile</code></h3>
+              <p>
+                Si la terminal dice que la extensión se instaló pero no aparece en tu ventana, estás dentro de un
+                <strong>perfil</strong> y sin <code>--profile</code> se instala en el perfil predeterminado (<em>Default</em>).
+                Escribe el nombre exacto de tu perfil para armar el comando listo para copiar.
+              </p>
+            </div>
+
+            <div class="profile-builder__controls">
+              <div class="field field--grow">
+                <label class="field__label" for="profile-name-input">Nombre del perfil</label>
+                <div class="field__input-wrap">
+                  <input
+                    id="profile-name-input"
+                    class="text-input"
+                    type="text"
+                    placeholder="ej. navi-flotip"
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                  <button
+                    type="button"
+                    id="profile-clear-btn"
+                    class="btn btn--quiet btn--xs"
+                    hidden
+                    aria-label="Limpiar nombre del perfil"
+                  >
+                    Limpiar
+                  </button>
+                </div>
+                <span class="field__hint">
+                  Lo ves en la esquina inferior izquierda de VS Code o con <code>Ctrl+Shift+P</code> → <code>Profiles: Switch Profile</code>.
+                </span>
+              </div>
+
+              <div class="field">
+                <label class="field__label" for="profile-editor-select">Editor</label>
+                <select id="profile-editor-select" class="select">
+                  <option value="code" selected>VS Code (code)</option>
+                  <option value="code-insiders">VS Code Insiders (code-insiders)</option>
+                  <option value="cursor">Cursor (cursor)</option>
+                  <option value="windsurf">Windsurf (windsurf)</option>
+                  <option value="agy">Antigravity (agy)</option>
+                  <option value="codium">VSCodium (codium)</option>
+                </select>
+              </div>
+            </div>
+
+            <div data-pivot-group id="profile-pivot-group">
+              <div class="pivot-tabs" role="tablist" aria-label="Consola para comando con perfil">
+                <button class="pivot-tab active" type="button" role="tab" aria-selected="true" data-tab="prof-ps">Windows (PowerShell)</button>
+                <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="prof-cmd">Windows (CMD)</button>
+                <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="prof-unix">Linux / macOS</button>
+                <button class="pivot-tab" type="button" role="tab" aria-selected="false" data-tab="prof-cli">Vía CLI (npm)</button>
+              </div>
+
+              <div class="tab-panel active" data-panel="prof-ps" role="tabpanel">
+                <div class="install-step">
+                  <div class="step-label">
+                    <span>1. Con el instalador automático <code>install-vscode.ps1</code> (pasa el perfil directamente)</span>
+                    <span class="badge badge--success">Recomendado</span>
+                  </div>
+                  <div class="code-box">
+                    <pre><code id="cmd-prof-ps-script">curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.ps1 -o "$env:TEMP\install-vscode.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-vscode.ps1" -Profile "mi-perfil"</code></pre>
+                    <button class="copy-btn" type="button" data-copy="cmd-prof-ps-script">Copiar</button>
+                  </div>
+                </div>
+
+                <div class="install-step">
+                  <div class="step-label">
+                    <span>2. Descargar e instalar directamente sin script (1 línea)</span>
+                  </div>
+                  <div class="code-box">
+                    <pre><code id="cmd-prof-ps-full">curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/auto-openapi-vscode.vsix -o "$env:TEMP\auto-openapi-vscode.vsix"; code --profile "mi-perfil" --install-extension "$env:TEMP\auto-openapi-vscode.vsix" --force</code></pre>
+                    <button class="copy-btn" type="button" data-copy="cmd-prof-ps-full">Copiar</button>
+                  </div>
+                </div>
+
+                <div class="install-step">
+                  <div class="step-label">
+                    <span>3. Si ya tienes el <code>.vsix</code> descargado en <code>$env:TEMP</code></span>
+                  </div>
+                  <div class="code-box">
+                    <pre><code id="cmd-prof-ps-only">code --profile "mi-perfil" --install-extension "$env:TEMP\auto-openapi-vscode.vsix" --force</code></pre>
+                    <button class="copy-btn" type="button" data-copy="cmd-prof-ps-only">Copiar</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tab-panel" data-panel="prof-cmd" role="tabpanel">
+                <div class="install-step">
+                  <div class="step-label">
+                    <span>1. Descargar e instalar directamente en tu perfil (CMD)</span>
+                    <span class="badge badge--success">Sin npm</span>
+                  </div>
+                  <div class="code-box">
+                    <pre><code id="cmd-prof-cmd-full">curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/auto-openapi-vscode.vsix -o "%TEMP%\auto-openapi-vscode.vsix" &amp;&amp; code --profile "mi-perfil" --install-extension "%TEMP%\auto-openapi-vscode.vsix" --force</code></pre>
+                    <button class="copy-btn" type="button" data-copy="cmd-prof-cmd-full">Copiar</button>
+                  </div>
+                </div>
+
+                <div class="install-step">
+                  <div class="step-label">
+                    <span>2. Si ya tienes el <code>.vsix</code> descargado en <code>%TEMP%</code></span>
+                  </div>
+                  <div class="code-box">
+                    <pre><code id="cmd-prof-cmd-only">code --profile "mi-perfil" --install-extension "%TEMP%\auto-openapi-vscode.vsix" --force</code></pre>
+                    <button class="copy-btn" type="button" data-copy="cmd-prof-cmd-only">Copiar</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tab-panel" data-panel="prof-unix" role="tabpanel">
+                <div class="install-step">
+                  <div class="step-label">
+                    <span>1. Descargar e instalar directamente en tu perfil (Linux / macOS)</span>
+                    <span class="badge badge--success">Sin npm</span>
+                  </div>
+                  <div class="code-box">
+                    <pre><code id="cmd-prof-unix-full">curl -fsSL https://devtoolscli.github.io/auto-openapi/auto-openapi-vscode.vsix -o /tmp/auto-openapi-vscode.vsix &amp;&amp; code --profile "mi-perfil" --install-extension /tmp/auto-openapi-vscode.vsix --force</code></pre>
+                    <button class="copy-btn" type="button" data-copy="cmd-prof-unix-full">Copiar</button>
+                  </div>
+                </div>
+
+                <div class="install-step">
+                  <div class="step-label">
+                    <span>2. Con el instalador automático <code>install-vscode.sh</code></span>
+                  </div>
+                  <div class="code-box">
+                    <pre><code id="cmd-prof-unix-script">curl -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.sh | bash -s -- --profile "mi-perfil"</code></pre>
+                    <button class="copy-btn" type="button" data-copy="cmd-prof-unix-script">Copiar</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tab-panel" data-panel="prof-cli" role="tabpanel">
+                <div class="install-step">
+                  <div class="step-label">
+                    <span>1. Selector interactivo de perfiles detectados en tu equipo</span>
+                    <span class="badge badge--success">Interactivo</span>
+                  </div>
+                  <div class="code-box">
+                    <pre><code id="cmd-prof-cli-select">npx auto-openapi --select-profile</code></pre>
+                    <button class="copy-btn" type="button" data-copy="cmd-prof-cli-select">Copiar</button>
+                  </div>
+                </div>
+
+                <div class="install-step">
+                  <div class="step-label">
+                    <span>2. Instalar directamente en el perfil vía CLI (npm)</span>
+                  </div>
+                  <div class="code-box">
+                    <pre><code id="cmd-prof-cli-install">npx auto-openapi --install-vscode --profile "mi-perfil"</code></pre>
+                    <button class="copy-btn" type="button" data-copy="cmd-prof-cli-install">Copiar</button>
+                  </div>
+                </div>
+
+                <div class="install-step">
+                  <div class="step-label">
+                    <span>3. Comprobar estado en ese perfil</span>
+                  </div>
+                  <div class="code-box">
+                    <pre><code id="cmd-prof-cli-status">npx auto-openapi --vscode-status --profile "mi-perfil"</code></pre>
+                    <button class="copy-btn" type="button" data-copy="cmd-prof-cli-status">Copiar</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -694,6 +878,10 @@ export default defineConfig({
                     <td>Instala o actualiza la extensión VS Code empaquetada.</td>
                   </tr>
                   <tr>
+                    <td><code>--select-profile</code></td>
+                    <td>Lista los perfiles de VS Code detectados para elegir en cuál instalar la extensión.</td>
+                  </tr>
+                  <tr>
                     <td><code>--uninstall-vscode</code></td>
                     <td>Desinstala la extensión VS Code y desactiva la auto-instalación.</td>
                   </tr>
@@ -704,6 +892,10 @@ export default defineConfig({
                   <tr>
                     <td><code>--editor &lt;cmd&gt;</code></td>
                     <td>Editor objetivo (<code>code</code>, <code>cursor</code>, <code>windsurf</code>, <code>agy</code>, <code>codium</code>).</td>
+                  </tr>
+                  <tr>
+                    <td><code>--profile &lt;nombre&gt;</code></td>
+                    <td>Perfil de VS Code objetivo (ej. <code>--profile "navi-flotip"</code>).</td>
                   </tr>
                   <tr>
                     <td><code>--verbose</code></td>

@@ -83,9 +83,11 @@ Soporta comentarios (`//`, `/* */`) y dos modos para leer tus especificaciones:
 | `--no-inject` | Genera el cliente sin modificar `vite.config.*` |
 | `--no-auto-vscode` | Omite la auto-instalación de la extensión VS Code en esta ejecución |
 | `--install-vscode` | Instala o actualiza manualmente la extensión VS Code empaquetada (`.vsix`) |
+| `--select-profile` | Detecta tus perfiles de VS Code y te permite elegir en cuál(es) instalar la extensión |
 | `--uninstall-vscode` | Desinstala la extensión VS Code y desactiva la auto-instalación |
 | `--vscode-status` | Muestra el estado de la extensión VS Code detectada |
 | `--editor <cmd>` | Editor objetivo (`code`, `cursor`, `windsurf`, `agy`, `codium`) |
+| `--profile <nombre>` | Perfil de VS Code objetivo (ej. `--profile "navi-flotip"`) |
 | `--verbose` | Muestra logs detallados |
 
 ---
@@ -115,9 +117,9 @@ La CLI inyecta automáticamente el plugin `autoOpenApi({ alias })` de `@dev_tool
 - **QuickFix (`Ctrl+.`):** importa rápidamente `api` o servicios faltantes.
 - **Explorador de endpoints + barra de estado:** busca endpoints por ruta/método e inserta la llamada tipada con auto-import, o regenera `@api` en 1 clic reiniciando `tsserver`.
 
-### Instalar la extensión vía consola (sin npm)
+### Instalar solo la extensión vía consola (sin npm)
 
-Si prefieres instalar la extensión sin depender de `npm`/`npx`:
+Si prefieres instalar únicamente la extensión sin depender de `npm`/`npx`, los scripts de instalación detectan automáticamente tu editor (`code`, `cursor`, `windsurf`, `agy`, `codium`) y tus perfiles de VS Code, y te **preguntan en qué perfil instalarla** (`Default`, un perfil específico, todos o uno manual):
 
 - **Linux / macOS:**
 
@@ -125,7 +127,7 @@ Si prefieres instalar la extensión sin depender de `npm`/`npx`:
 curl -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.sh | bash
 ```
 
-  También puedes elegir editor (`--editor cursor|windsurf|agy|codium`) o desinstalarla (`--uninstall`):
+  También puedes elegir editor (`--editor cursor|windsurf|agy|codium`), indicar un perfil sin menú (`--profile "mi-perfil"`, `--all-profiles`, `--default-profile`) o desinstalarla (`--uninstall`):
 
 ```bash
 curl -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.sh | bash -s -- --editor cursor
@@ -134,19 +136,29 @@ curl -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.sh | bash -
 - **Windows (PowerShell — sin npm ni `| iex`):**
 
 ```powershell
-curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/auto-openapi-vscode.vsix -o "$env:TEMP\auto-openapi-vscode.vsix"; code --install-extension "$env:TEMP\auto-openapi-vscode.vsix" --force
-```
-
-  O con autodetección de editor (`code`, `cursor`, `windsurf`, `agy`, `codium`):
-
-```powershell
 curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.ps1 -o "$env:TEMP\install-vscode.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-vscode.ps1"
 ```
 
-  También funciona en **CMD** usando `%TEMP%` y `&&`:
+- **Windows (CMD):**
 
 ```cmd
-curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/auto-openapi-vscode.vsix -o "%TEMP%\auto-openapi-vscode.vsix" && code --install-extension "%TEMP%\auto-openapi-vscode.vsix" --force
+curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.ps1 -o "%TEMP%\install-vscode.ps1" && powershell -NoProfile -ExecutionPolicy Bypass -File "%TEMP%\install-vscode.ps1"
+```
+
+### ¿Prefieres indicar el perfil directamente sin menú interactivo?
+
+```powershell
+# Windows (PowerShell)
+curl.exe -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.ps1 -o "$env:TEMP\install-vscode.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-vscode.ps1" -Profile "mi-perfil"
+
+# Linux / macOS
+curl -fsSL https://devtoolscli.github.io/auto-openapi/install-vscode.sh | bash -s -- --profile "mi-perfil"
+
+# Vía CLI (npm) — selector interactivo de perfiles detectados
+npx auto-openapi --select-profile
+
+# Vía CLI (npm) — perfil directo
+npx auto-openapi --install-vscode --profile "mi-perfil"
 ```
 
 ## Licencia

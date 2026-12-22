@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
@@ -10,6 +11,11 @@ import {
   ensureVsCodeExtensionInstalled,
   getBundledVersion,
   getBundledVsixPath,
+  getEditorStoragePath,
+  getVsCodeExtensionStatus,
+  installVsCodeExtension,
+  listEditorProfiles,
+  selectAndInstallVsCodeExtension,
   uninstallVsCodeExtension,
 } from '../dist/index.js';
 
@@ -20,12 +26,18 @@ const REPO_ROOT = resolve(THIS_DIR, '..');
 const discovery = require(join(REPO_ROOT, 'vscode-extension', 'dist', 'discovery.js'));
 const importEdits = require(join(REPO_ROOT, 'vscode-extension', 'dist', 'importEdits.js'));
 
-test('VSIX bundle exists in dist/ and docs/ with valid ZIP magic header', () => {
+test('VSIX bundle exists in dist/ and docs/ with valid ZIP magic header and packaged PNG icon', () => {
   const vsixPath = getBundledVsixPath();
   assert.ok(vsixPath && existsSync(vsixPath), 'Expected dist/auto-openapi-vscode.vsix');
   const buf = readFileSync(vsixPath);
   assert.equal(buf.readUInt32LE(0), 0x04034b50, 'Expected valid ZIP header in .vsix');
   assert.ok(buf.length > 2000, 'Expected non-trivial VSIX payload');
+  assert.ok(buf.includes(Buffer.from('extension/icon.png', 'utf8')), 'Expected extension/icon.png entry inside .vsix');
+
+  const iconPath = join(REPO_ROOT, 'vscode-extension', 'icon.png');
+  assert.ok(existsSync(iconPath), 'Expected vscode-extension/icon.png');
+  const iconBuf = readFileSync(iconPath);
+  assert.deepEqual(Array.from(iconBuf.subarray(0, 8)), [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
   const docsVsix = join(REPO_ROOT, 'docs', 'auto-openapi-vscode.vsix');
   assert.ok(existsSync(docsVsix), 'Expected docs/auto-openapi-vscode.vsix');
@@ -414,6 +426,306 @@ test('VS Code auto-installer respects first-run install, fast-path cache, CI/env
     } else {
       process.env.AUTO_OPENAPI_VSCODE_STATE_PATH = prevStateEnv;
     }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('VS Code installer passes --profile to editor CLI for status, install, and uninstall', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'auto-openapi-vsix-profile-'));
+  const statePath = join(dir, 'state.json');
+  const prevStateEnv = process.env.AUTO_OPENAPI_VSCODE_STATE_PATH;
+  process.env.AUTO_OPENAPI_VSCODE_STATE_PATH = statePath;
+
+  try {
+    const calls = [];
+    const installedByProfile = new Map();
+    const mockRunEditor = (editor, args) => {
+      calls.push([editor, ...args]);
+      if (editor !== 'code') {
+        return { ok: false, enoent: true, stdout: '', stderr: '', exitCode: 127 };
+      }
+      if (args[0] === '--version') {
+        return { ok: true, enoent: false, stdout: '1.99.0', stderr: '', exitCode: 0 };
+      }
+      const profileIdx = args.indexOf('--profile');
+      const profileKey = profileIdx >= 0 ? args[profileIdx + 1] : '__default__';
+      if (args.includes('--list-extensions')) {
+        const ver = installedByProfile.get(profileKey);
+        return {
+          ok: true,
+          enoent: false,
+          stdout: ver ? `${VSCODE_EXTENSION_ID}@${ver}\n` : '',
+          stderr: '',
+          exitCode: 0,
+        };
+      }
+      if (args.includes('--install-extension')) {
+        installedByProfile.set(profileKey, getBundledVersion());
+        return { ok: true, enoent: false, stdout: 'installed', stderr: '', exitCode: 0 };
+      }
+      if (args.includes('--uninstall-extension')) {
+        installedByProfile.delete(profileKey);
+        return { ok: true, enoent: false, stdout: 'uninstalled', stderr: '', exitCode: 0 };
+      }
+      return { ok: false, enoent: false, stdout: '', stderr: '', exitCode: 1 };
+    };
+
+    const installRes = installVsCodeExtension({
+      editor: 'code',
+      profile: 'navi-flotip',
+      runEditor: mockRunEditor,
+    });
+    assert.equal(installRes.action, 'installed');
+    assert.equal(installRes.profile, 'navi-flotip');
+    assert.ok(
+      calls.some(
+        (c) =>
+          c[0] === 'code' &&
+          c[1] === '--profile' &&
+          c[2] === 'navi-flotip' &&
+          c[3] === '--install-extension'
+      )
+    );
+
+    const statusInProfile = getVsCodeExtensionStatus({
+      editor: 'code',
+      profile: 'navi-flotip',
+      runEditor: mockRunEditor,
+    });
+    assert.equal(statusInProfile.installed, true);
+    assert.equal(statusInProfile.profile, 'navi-flotip');
+
+    const statusDefault = getVsCodeExtensionStatus({
+      editor: 'code',
+      runEditor: mockRunEditor,
+    });
+    assert.equal(statusDefault.installed, false);
+
+    const uninstallRes = uninstallVsCodeExtension({
+      editor: 'code',
+      profile: 'navi-flotip',
+      runEditor: mockRunEditor,
+    });
+    assert.equal(uninstallRes.ok, true);
+    assert.equal(uninstallRes.profile, 'navi-flotip');
+    assert.ok(
+      calls.some(
+        (c) =>
+          c[0] === 'code' &&
+          c[1] === '--profile' &&
+          c[2] === 'navi-flotip' &&
+          c[3] === '--uninstall-extension'
+      )
+    );
+  } finally {
+    if (prevStateEnv === undefined) {
+      delete process.env.AUTO_OPENAPI_VSCODE_STATE_PATH;
+    } else {
+      process.env.AUTO_OPENAPI_VSCODE_STATE_PATH = prevStateEnv;
+    }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('listEditorProfiles reads VS Code storage.json and selectAndInstallVsCodeExtension installs into chosen profile(s)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'auto-openapi-profile-select-'));
+  const statePath = join(dir, 'state.json');
+  const storagePath = join(dir, 'storage.json');
+  const prevStateEnv = process.env.AUTO_OPENAPI_VSCODE_STATE_PATH;
+  process.env.AUTO_OPENAPI_VSCODE_STATE_PATH = statePath;
+
+  try {
+    writeFileSync(
+      storagePath,
+      JSON.stringify({
+        userDataProfiles: [
+          { location: '34a8406f', name: 'navi-flotip' },
+          { location: '1488eb42', name: 'DevToolsCli' },
+          { location: 'dup', name: 'navi-flotip' },
+        ],
+      })
+    );
+
+    const profiles = listEditorProfiles({ storagePath });
+    assert.deepEqual(
+      profiles.map((p) => p.name),
+      ['navi-flotip', 'DevToolsCli']
+    );
+
+    // Cross-platform storage path resolution sanity check
+    assert.ok(
+      getEditorStoragePath('code', { platform: 'win32', homedir: 'C:\\Users\\dev', env: { APPDATA: 'C:\\Users\\dev\\AppData\\Roaming' } })?.includes('Code')
+    );
+    assert.ok(
+      getEditorStoragePath('cursor', { platform: 'darwin', homedir: '/Users/dev', env: {} })?.includes('Library/Application Support/Cursor')
+    );
+
+    const installCalls = [];
+    const mockRunEditor = (editor, args) => {
+      if (editor !== 'code') {
+        return { ok: false, enoent: true, stdout: '', stderr: '', exitCode: 127 };
+      }
+      if (args[0] === '--version') {
+        return { ok: true, enoent: false, stdout: '1.99.0', stderr: '', exitCode: 0 };
+      }
+      if (args.includes('--list-extensions')) {
+        return { ok: true, enoent: false, stdout: '', stderr: '', exitCode: 0 };
+      }
+      if (args.includes('--install-extension')) {
+        installCalls.push([editor, ...args]);
+        return { ok: true, enoent: false, stdout: 'installed', stderr: '', exitCode: 0 };
+      }
+      return { ok: false, enoent: false, stdout: '', stderr: '', exitCode: 1 };
+    };
+
+    // 1. Choose option "2" -> navi-flotip
+    const single = await selectAndInstallVsCodeExtension({
+      storagePath,
+      runEditor: mockRunEditor,
+      prompt: async () => '2',
+      output: () => {},
+    });
+    assert.equal(single.ok, true);
+    assert.equal(single.results.length, 1);
+    assert.equal(single.results[0].profile, 'navi-flotip');
+    assert.ok(installCalls.some((c) => c[1] === '--profile' && c[2] === 'navi-flotip'));
+
+    // 2. Choose option "4" -> All profiles (Default + 2 custom = 3 installs)
+    installCalls.length = 0;
+    const all = await selectAndInstallVsCodeExtension({
+      storagePath,
+      runEditor: mockRunEditor,
+      prompt: async () => '4',
+      output: () => {},
+    });
+    assert.equal(all.ok, true);
+    assert.equal(all.results.length, 3);
+    assert.equal(installCalls.length, 3);
+    assert.ok(installCalls.some((c) => c[1] === '--install-extension'));
+    assert.ok(installCalls.some((c) => c[1] === '--profile' && c[2] === 'navi-flotip'));
+    assert.ok(installCalls.some((c) => c[1] === '--profile' && c[2] === 'DevToolsCli'));
+
+    // 3. Choose option "5" (manual entry) -> custom profile name
+    installCalls.length = 0;
+    const answers = ['5', 'perfil-manual'];
+    const manual = await selectAndInstallVsCodeExtension({
+      storagePath,
+      runEditor: mockRunEditor,
+      prompt: async () => answers.shift() ?? '',
+      output: () => {},
+    });
+    assert.equal(manual.ok, true);
+    assert.equal(manual.results[0].profile, 'perfil-manual');
+
+    // 4. Cancel with "q"
+    const cancelled = await selectAndInstallVsCodeExtension({
+      storagePath,
+      runEditor: mockRunEditor,
+      prompt: async () => 'q',
+      output: () => {},
+    });
+    assert.equal(cancelled.ok, false);
+    assert.equal(cancelled.cancelled, true);
+  } finally {
+    if (prevStateEnv === undefined) {
+      delete process.env.AUTO_OPENAPI_VSCODE_STATE_PATH;
+    } else {
+      process.env.AUTO_OPENAPI_VSCODE_STATE_PATH = prevStateEnv;
+    }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('install-vscode.sh detects profiles from storage.json and prompts user to choose profile(s)', {
+  skip: process.platform === 'win32',
+}, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'auto-openapi-sh-installer-'));
+  try {
+    const binDir = join(dir, 'bin');
+    mkdirSync(binDir, { recursive: true });
+    const logFile = join(dir, 'editor-calls.log');
+    const fakeCode = join(binDir, 'code');
+    writeFileSync(
+      fakeCode,
+      `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${logFile}"\nexit 0\n`,
+      'utf8'
+    );
+    chmodSync(fakeCode, 0o755);
+
+    const storagePath = join(dir, 'storage.json');
+    writeFileSync(
+      storagePath,
+      JSON.stringify({
+        userDataProfiles: [
+          { location: 'aaa', name: 'navi-flotip' },
+          { location: 'bbb', name: 'DevToolsCli' },
+        ],
+      }),
+      'utf8'
+    );
+
+    const scriptPath = join(REPO_ROOT, 'docs', 'install-vscode.sh');
+    const vsixPath = join(REPO_ROOT, 'docs', 'auto-openapi-vscode.vsix');
+    const baseEnv = {
+      ...process.env,
+      PATH: `${binDir}:${process.env.PATH ?? ''}`,
+      AUTO_OPENAPI_EDITOR: 'code',
+      AUTO_OPENAPI_STORAGE_PATH: storagePath,
+      AUTO_OPENAPI_VSIX_PATH: vsixPath,
+      AUTO_OPENAPI_PROMPT_STDIN: '1',
+      CI: '',
+    };
+
+    // 1. Choose option 2 -> navi-flotip
+    const pickOne = spawnSync('bash', [scriptPath], {
+      input: '2\n',
+      encoding: 'utf8',
+      env: baseEnv,
+    });
+    assert.equal(pickOne.status, 0, pickOne.stderr);
+    assert.match(pickOne.stdout, /Perfiles detectados:/);
+    assert.match(pickOne.stdout, /2\. navi-flotip/);
+    const calls1 = readFileSync(logFile, 'utf8').trim().split('\n');
+    assert.equal(calls1.length, 1);
+    assert.match(calls1[0], /^--profile navi-flotip --install-extension .+ --force$/);
+
+    // 2. Choose option 4 -> All profiles (Default + 2 custom = 3 installs)
+    writeFileSync(logFile, '', 'utf8');
+    const pickAll = spawnSync('bash', [scriptPath], {
+      input: '4\n',
+      encoding: 'utf8',
+      env: baseEnv,
+    });
+    assert.equal(pickAll.status, 0, pickAll.stderr);
+    const calls2 = readFileSync(logFile, 'utf8').trim().split('\n');
+    assert.equal(calls2.length, 3);
+    assert.match(calls2[0], /^--install-extension .+ --force$/);
+    assert.match(calls2[1], /^--profile navi-flotip --install-extension .+ --force$/);
+    assert.match(calls2[2], /^--profile DevToolsCli --install-extension .+ --force$/);
+
+    // 3. Choose option 5 -> manual profile entry
+    writeFileSync(logFile, '', 'utf8');
+    const pickManual = spawnSync('bash', [scriptPath], {
+      input: '5\nmi-perfil-custom\n',
+      encoding: 'utf8',
+      env: baseEnv,
+    });
+    assert.equal(pickManual.status, 0, pickManual.stderr);
+    const calls3 = readFileSync(logFile, 'utf8').trim().split('\n');
+    assert.equal(calls3.length, 1);
+    assert.match(calls3[0], /^--profile mi-perfil-custom --install-extension .+ --force$/);
+
+    // 4. Cancel with "q"
+    writeFileSync(logFile, '', 'utf8');
+    const cancelled = spawnSync('bash', [scriptPath], {
+      input: 'q\n',
+      encoding: 'utf8',
+      env: baseEnv,
+    });
+    assert.equal(cancelled.status, 0, cancelled.stderr);
+    assert.match(cancelled.stdout, /cancelada/i);
+    assert.equal(readFileSync(logFile, 'utf8').trim(), '');
+  } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });

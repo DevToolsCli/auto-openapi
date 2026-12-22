@@ -10,6 +10,7 @@ import {
   installVsCodeExtension,
   restoreAutoOpenApiFromCache,
   runAutoOpenApi,
+  selectAndInstallVsCodeExtension,
   uninstallVsCodeExtension,
 } from './index.js';
 
@@ -17,9 +18,11 @@ interface ParsedArgs {
   configPath?: string;
   alias?: string;
   editor?: string;
+  profile?: string;
   inject: boolean;
   autoVscode: boolean;
   installVscode: boolean;
+  selectProfile: boolean;
   uninstallVscode: boolean;
   vscodeStatus: boolean;
   restore: boolean;
@@ -34,6 +37,7 @@ function parseCliArgs(argv: string[]): ParsedArgs {
     inject: true,
     autoVscode: true,
     installVscode: false,
+    selectProfile: false,
     uninstallVscode: false,
     vscodeStatus: false,
     restore: false,
@@ -59,6 +63,8 @@ function parseCliArgs(argv: string[]): ParsedArgs {
       result.autoVscode = false;
     } else if (arg === '--install-vscode') {
       result.installVscode = true;
+    } else if (arg === '--select-profile' || arg === 'select-profile') {
+      result.selectProfile = true;
     } else if (arg === '--uninstall-vscode') {
       result.uninstallVscode = true;
     } else if (arg === '--vscode-status') {
@@ -69,6 +75,12 @@ function parseCliArgs(argv: string[]): ParsedArgs {
       result.editor = value;
     } else if (arg.startsWith('--editor=')) {
       result.editor = arg.slice('--editor='.length);
+    } else if (arg === '--profile') {
+      const value = argv[++i];
+      if (!value) throw new Error('La opción --profile requiere el nombre de un perfil de VS Code (ej. navi-flotip).');
+      result.profile = value;
+    } else if (arg.startsWith('--profile=')) {
+      result.profile = arg.slice('--profile='.length);
     } else if (arg === '--verbose') {
       result.verbose = true;
     } else if (arg === '--config' || arg === '-c') {
@@ -116,9 +128,11 @@ Opciones:
       --no-inject         No modifica los archivos vite.config.* detectados
       --no-auto-vscode    Omite la auto-instalación de la extensión VS Code en esta ejecución
       --install-vscode    Instala o actualiza la extensión VS Code empaquetada (.vsix)
+      --select-profile    Permite elegir interactivamente el perfil de VS Code donde instalar la extensión
       --uninstall-vscode  Desinstala la extensión VS Code y desactiva la auto-instalación
       --vscode-status     Muestra el estado de la extensión VS Code empaquetada
       --editor <cmd>      Editor objetivo para los comandos VS Code (code, cursor, windsurf, agy, codium)
+      --profile <nombre>  Perfil de VS Code objetivo (ej. --profile "navi-flotip")
       --restore           Restaura node_modules/<alias> desde la caché local (sin red; ideal para postinstall)
       --init              Crea un archivo auto-openapi.jsonc con comentarios guía
       --verbose           Muestra logs detallados
@@ -142,14 +156,33 @@ async function main(): Promise<void> {
 
   const logger = createConsoleLogger(args.verbose);
 
+  const profile = args.profile ?? process.env.AUTO_OPENAPI_PROFILE;
+
   if (args.vscodeStatus) {
-    const status = getVsCodeExtensionStatus({ editor: args.editor });
+    const status = getVsCodeExtensionStatus({ editor: args.editor, profile });
     console.log(JSON.stringify(status, null, 2));
     return;
   }
 
+  if (args.selectProfile) {
+    const res = await selectAndInstallVsCodeExtension({ editor: args.editor });
+    if (res.cancelled) {
+      logger.warn(res.message);
+      return;
+    }
+    if (!res.ok) {
+      logger.error(res.message);
+      process.exitCode = 1;
+      return;
+    }
+    for (const item of res.results) {
+      if (item.message) logger.info(item.message);
+    }
+    return;
+  }
+
   if (args.installVscode) {
-    const res = installVsCodeExtension({ editor: args.editor });
+    const res = installVsCodeExtension({ editor: args.editor, profile });
     if (res.action === 'failed') {
       logger.error(res.message ?? 'No se pudo instalar la extensión VS Code.');
       process.exitCode = 1;
@@ -160,7 +193,7 @@ async function main(): Promise<void> {
   }
 
   if (args.uninstallVscode) {
-    const res = uninstallVsCodeExtension({ editor: args.editor });
+    const res = uninstallVsCodeExtension({ editor: args.editor, profile });
     if (!res.ok) {
       logger.warn(res.message);
       return;
@@ -204,6 +237,7 @@ async function main(): Promise<void> {
   ensureVsCodeExtensionInstalled({
     disabled: !args.autoVscode,
     editor: args.editor,
+    profile,
     logger,
   });
 }
